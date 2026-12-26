@@ -1,0 +1,19 @@
+# coreutils — базовые утилиты (ls, cp, mv, cat, ...)
+name        coreutils
+version     9.5
+release     1
+description "GNU core utilities"
+arch        x86_64
+license     GPL-3.0-or-later
+url         https://www.gnu.org/software/coreutils/
+depends     glibc>=2.38, ncurses
+
+source      https://ftp.gnu.org/gnu/coreutils/coreutils-9.5.tar.xz
+
+build:
+    ./configure --prefix=/usr --enable-no-install-program=kill,uptime
+    make -j"$(nproc)"
+
+install:
+    make DESTDIR="$STAGE/payload" install
+    mv "$STAGE/payload/usr/bin/chroot" "$STAGE/payload/usr/sbin/" || true

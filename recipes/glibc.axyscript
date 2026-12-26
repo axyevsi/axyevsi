@@ -1,0 +1,27 @@
+# glibc — GNU C Library (основа системы axyevsi)
+name        glibc
+version     2.40
+release     1
+description "GNU C Library"
+arch        x86_64
+license     LGPL-2.1-or-later
+url         https://www.gnu.org/software/libc/
+provides    libc=2.40, ld-linux-x86-64
+depends     linux-libc-headers
+
+source      https://ftp.gnu.org/gnu/glibc/glibc-2.40.tar.xz
+
+build:
+    mkdir -p build && cd build
+    ../configure --prefix=/usr \
+        --disable-werror \
+        --enable-kernel=4.19 \
+        --with-headers=/usr/include \
+        --disable-nscd
+    make -j"$(nproc)"
+
+install:
+    cd build && make DESTDIR="$STAGE/payload" install
+    # ld.so конфиг
+    mkdir -p "$STAGE/payload/etc"
+    echo "/usr/lib" > "$STAGE/payload/etc/ld.so.conf"

@@ -1,0 +1,26 @@
+# systemd — init и сервис-менеджер axyevsi
+name        systemd
+version     256
+release     1
+description "System and service manager"
+arch        x86_64
+license     LGPL-2.1-or-later
+url         https://systemd.io
+depends     glibc>=2.38, util-linux, kmod
+
+source      https://github.com/systemd/systemd/archive/refs/tags/v256.tar.gz
+
+build:
+    meson setup build --prefix=/usr \
+        -Drootprefix=/usr \
+        -Dsysvinit-path=/etc/rc.d \
+        -Ddefault-dnssec=no \
+        -Dfirstboot=false \
+        -Dinstall-tests=false \
+        -Dldconfig=false \
+        -Dsysusers=false \
+        -Dbpf-framework=disabled
+    ninja -C build
+
+install:
+    DESTDIR="$STAGE/payload" ninja -C build install

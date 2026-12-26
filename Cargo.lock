@@ -80,6 +80,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "axybuild"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axy",
+ "clap",
+ "serde_json",
+]
+
+[[package]]
 name = "axyevsi-installer"
 version = "0.1.0"
 dependencies = [

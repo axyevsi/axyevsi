@@ -1,0 +1,19 @@
+# bash — Bourne Again Shell
+name        bash
+version     5.2.37
+release     1
+description "Bourne Again Shell"
+arch        x86_64
+license     GPL-3.0-or-later
+url         https://www.gnu.org/software/bash/
+depends     glibc>=2.38, ncurses
+
+source      https://ftp.gnu.org/gnu/bash/bash-5.2.37.tar.gz
+
+build:
+    ./configure --prefix=/usr --without-bash-malloc
+    make -j"$(nproc)"
+
+install:
+    make DESTDIR="$STAGE/payload" install
+    ln -sf bash "$STAGE/payload/usr/bin/sh" || true

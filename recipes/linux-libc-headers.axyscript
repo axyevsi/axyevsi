@@ -1,0 +1,18 @@
+# linux-libc-headers — заголовки ядра для сборки userspace
+name        linux-libc-headers
+version     6.10
+release     1
+description "Linux kernel headers for userspace"
+arch        x86_64
+license     GPL-2.0
+url         https://www.kernel.org
+
+source      https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.10.tar.xz
+
+build:
+    make mrproper
+    make headers
+
+install:
+    make INSTALL_HDR_PATH="$STAGE/payload/usr" headers_install
+    find "$STAGE/payload/usr/include" -name '.*' -delete
