@@ -1,0 +1,25 @@
+# axyevsi recipe — hello
+# Простейший пакет-пример. Формат: .axyscript
+
+name        hello
+version     2.1.0
+release     1
+description "GNU Hello — привет из axyevsi"
+arch        x86_64
+license     GPL-3.0-or-later
+url         https://www.gnu.org/software/hello/
+
+# runtime-зависимости (через запятую)
+depends     glibc>=2.38
+provides    hello-impl=2.1
+conflicts   hello-classic
+
+# источники: URL [+ :: sha256:<hex>]
+source      https://ftp.gnu.org/gnu/hello/hello-2.12.1.tar.gz
+
+build:
+    ./configure --prefix=/usr
+    make -j"$(nproc)"
+
+install:
+    make DESTDIR="$STAGE/payload" install

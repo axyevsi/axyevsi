@@ -1,0 +1,5 @@
+﻿/target
+**/target
+*.zst
+/repo/*.axy
+*.tmp

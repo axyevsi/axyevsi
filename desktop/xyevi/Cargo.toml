@@ -1,0 +1,16 @@
+[package]
+name = "xyevi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "xyevi — X11 window manager for axyevsi (tiling / canvas / scrollable)"
+
+[[bin]]
+name = "xyevi"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+x11rb = "0.13"
+kdl = "4"

@@ -1,0 +1,26 @@
+[package]
+name = "axy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "axy — package manager for axyevsi Linux"
+
+[lib]
+name = "axy"
+path = "src/lib.rs"
+
+[[bin]]
+name = "axy"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tar = "0.4"
+zstd = "0.13"
+ureq = "2"
+sha2 = "0.10"
+minisign-verify = "0.2"
+anyhow = "1"

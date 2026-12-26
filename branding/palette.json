@@ -1,0 +1,40 @@
+{
+  "name": "axyevsi-wine",
+  "description": "Deep wine/borgon palette with rose accent — core theme of axyevsi OS",
+  "swatches": [
+    "#240A12",
+    "#4A1020",
+    "#7A1F3D",
+    "#A83D5A",
+    "#D98A9B",
+    "#4A3A40"
+  ],
+  "roles": {
+    "bg":        "#240A12",
+    "surface":   "#4A1020",
+    "primary":   "#7A1F3D",
+    "accent":    "#A83D5A",
+    "accent_hi": "#D98A9B",
+    "muted":     "#4A3A40",
+    "fg":        "#D98A9B",
+    "fg_dim":    "#A83D5A"
+  },
+  "ansi": {
+    "black":   "#240A12",
+    "red":     "#7A1F3D",
+    "green":   "#4A3A40",
+    "yellow":  "#A83D5A",
+    "blue":    "#7A1F3D",
+    "magenta": "#D98A9B",
+    "cyan":    "#A83D5A",
+    "white":   "#D98A9B",
+    "bright_black":   "#4A3A40",
+    "bright_red":     "#A83D5A",
+    "bright_green":   "#D98A9B",
+    "bright_yellow":  "#D98A9B",
+    "bright_blue":    "#A83D5A",
+    "bright_magenta": "#D98A9B",
+    "bright_cyan":    "#D98A9B",
+    "bright_white":   "#F2D9E0"
+  }
+}
