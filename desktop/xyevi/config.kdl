@@ -1,0 +1,104 @@
+// Конфигурация оконного менеджера xyevi (axyevsi).
+// Путь: ~/.config/xyevi/config.kdl
+// Клавиша Mod = Super (Windows).
+
+mode "tiling"
+
+gaps {
+    inner 8
+    outer 12
+}
+
+border {
+    width 2
+    active "#D98A9B"
+    inactive "#4A3A40"
+}
+
+layout {
+    master_factor 0.6
+    smart_gaps true
+}
+
+workspaces 9
+
+// Кейбинды (Niri-подобные). Формат: узел "Mod+Клавиша" с дочерним действием.
+binds {
+    "Mod+Return" {
+        spawn "alacritty"
+    }
+    "Mod+D" {
+        spawn "rofi -show drun"
+    }
+    "Mod+Q" {
+        close-window
+    }
+
+    "Mod+J" {
+        focus-next
+    }
+    "Mod+K" {
+        focus-prev
+    }
+    "Mod+Shift+J" {
+        move-next
+    }
+    "Mod+Shift+K" {
+        move-prev
+    }
+
+    "Mod+1" {
+        workspace 1
+    }
+    "Mod+2" {
+        workspace 2
+    }
+    "Mod+3" {
+        workspace 3
+    }
+    "Mod+4" {
+        workspace 4
+    }
+    "Mod+5" {
+        workspace 5
+    }
+    "Mod+6" {
+        workspace 6
+    }
+    "Mod+7" {
+        workspace 7
+    }
+    "Mod+8" {
+        workspace 8
+    }
+    "Mod+9" {
+        workspace 9
+    }
+
+    "Mod+Shift+1" {
+        move-to-workspace 1
+    }
+    "Mod+Shift+2" {
+        move-to-workspace 2
+    }
+    "Mod+Shift+3" {
+        move-to-workspace 3
+    }
+
+    "Mod+R" {
+        mode "tiling"
+    }
+    "Mod+A" {
+        mode "canvas"
+    }
+    "Mod+S" {
+        mode "scroll"
+    }
+
+    "Mod+Shift+R" {
+        reload
+    }
+    "Mod+Shift+E" {
+        quit
+    }
+}

@@ -1,0 +1,18 @@
+[package]
+name = "xyevi-shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "xyevi-shell — панель и графические настройки для axyevsi (Slint)"
+
+[[bin]]
+name = "xyevi-shell"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+slint = "1.19"
+
+[build-dependencies]
+slint-build = "1.19"

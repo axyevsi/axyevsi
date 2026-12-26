@@ -1,0 +1,101 @@
+// Верхняя панель xyevi-shell. Данные приходят из Rust (sysinfo + IPC xyevi).
+export global Palette {
+    out property <color> bg: #240A12;
+    out property <color> surface: #4A1020;
+    out property <color> primary: #7A1F3D;
+    out property <color> accent: #A83D5A;
+    out property <color> accent-hi: #D98A9B;
+    out property <color> muted: #4A3A40;
+    out property <color> fg: #D98A9B;
+}
+
+component Indicator inherits Text {
+    color: Palette.accent-hi;
+    font-size: 13px;
+    vertical-alignment: center;
+}
+
+export component Panel inherits Window {
+    title: "xyevi-panel";
+    width: 1000px;
+    height: 30px;
+    background: Palette.bg;
+
+    in property <string> mode: "tiling";
+    in property <int> workspace: 1;
+    in property <[int]> ws-list: [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    in property <string> title-text: "";
+    in property <string> clock: "--:--";
+    in property <string> net: "";
+    in property <string> volume: "";
+    in property <string> battery: "";
+    in property <string> lang: "us";
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 12px;
+
+        Rectangle {
+            width: 92px;
+            height: 22px;
+            background: Palette.primary;
+            border-radius: 5px;
+            Text {
+                text: "◈ " + root.mode;
+                color: Palette.accent-hi;
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        // Воркспейсы
+        HorizontalLayout {
+            spacing: 6px;
+            for ws in root.ws-list : Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                background: ws == root.workspace ? Palette.accent : Palette.surface;
+                border-color: ws == root.workspace ? Palette.accent-hi : Palette.muted;
+                border-width: 1px;
+                Text {
+                    text: ws;
+                    color: ws == root.workspace ? Palette.bg : Palette.fg;
+                    font-size: 11px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // Заголовок активного окна
+        Indicator {
+            text: root.title-text;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+
+        Indicator { text: root.net; }
+        Indicator { text: root.volume; }
+        Indicator { text: root.battery; }
+        Indicator { text: root.lang; }
+
+        Rectangle {
+            width: 46px;
+            height: 22px;
+            background: Palette.surface;
+            border-radius: 5px;
+            Text {
+                text: root.clock;
+                color: Palette.accent-hi;
+                font-size: 13px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

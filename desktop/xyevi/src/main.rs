@@ -1,33 +1,54 @@
-//! xyevi — оконный менеджер axyevsi (X11, Rust).
+//! xyevi — оконный менеджер axyevsi (X11, чистый Rust через x11rb).
 //!
-//! Каркас с тремя режимами раскладки:
-//!   * Tiling   — обычный тайлинг («оконник»);
-//!   * Canvas   — бесконечный 2D-холст (окна свободно, панорама/зум);
+//! Три режима раскладки:
+//!   * Tiling   — обычный тайлинг («оконник», master + stack);
+//!   * Canvas   — бесконечный 2D-холст (окна свободно по сетке);
 //!   * Scroll   — Niri-style горизонтальная прокрутка колонок.
 //!
-//! Конфиг читается из `~/.config/xyevi/config.kdl`.
-//! Это рабочий скелет: подключение к X, управление окнами, обработка событий,
-//! переключение режимов. Полные раскладки развиваются в Фазе 4.
+//! Возможности: воркспейсы, клик-фокус, рамки с цветом активного окна,
+//! KDL-кейбинды из `~/.config/xyevi/config.kdl`, IPC-статус для шелла.
 
 mod config;
+mod info;
 mod layout;
 
 use anyhow::{Context, Result};
-use config::XyeviConfig;
-use layout::{Geometry, Mode};
+use config::{Action, ModMask, XyeviConfig};
+use info::{Shared, Status};
+use layout::{Geometry, LayoutParams, Mode};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::*;
 use x11rb::protocol::Event;
 use x11rb::rust_connection::RustConnection;
+use x11rb::wrapper::ConnectionExt as _;
+
+// xproto-биты модификаторов.
+const XMOD_SHIFT: u16 = 1;
+const XMOD_LOCK: u16 = 2;
+const XMOD_CTRL: u16 = 4;
+const XMOD_MOD1: u16 = 8;
+const XMOD_MOD2: u16 = 16; // NumLock обычно здесь
+const XMOD_MOD4: u16 = 64; // Super обычно здесь
+const RELEVANT: u16 = XMOD_SHIFT | XMOD_CTRL | XMOD_MOD1 | XMOD_MOD4;
 
 struct Wm {
     conn: RustConnection,
     screen_num: usize,
-    #[allow(dead_code)]
     root: Window,
     mode: Mode,
     config: XyeviConfig,
-    windows: Vec<Window>,
+    workspaces: Vec<Vec<Window>>,
+    current_ws: usize,
+    focused: Option<Window>,
+    name_to_keycode: HashMap<String, u8>,
+    status: Shared,
+    wm_protocols: Atom,
+    wm_delete: Atom,
+    net_active_window: Atom,
+    net_wm_name: Atom,
+    cmd_atom: Atom,
 }
 
 impl Wm {
@@ -37,7 +58,6 @@ impl Wm {
         let screen = &conn.setup().roots[screen_num];
         let root = screen.root;
 
-        // Слушаем события корневого окна, необходимые WM.
         let event_mask = EventMask::SUBSTRUCTURE_REDIRECT
             | EventMask::SUBSTRUCTURE_NOTIFY
             | EventMask::BUTTON_PRESS
@@ -45,61 +65,124 @@ impl Wm {
         conn.change_window_attributes(
             root,
             &ChangeWindowAttributesAux::new().event_mask(event_mask),
-        )?;
+        )
+        .context("не удалось стать оконным менеджером (уже запущен другой WM?)")?;
 
-        // Собственный курсор по умолчанию (не обязателен для работы).
+        let atom = |name: &str| -> Result<Atom> {
+            Ok(conn.intern_atom(false, name.as_bytes())?.reply()?.atom)
+        };
+        let wm_protocols = atom("WM_PROTOCOLS")?;
+        let wm_delete = atom("WM_DELETE_WINDOW")?;
+        let net_active_window = atom("_NET_ACTIVE_WINDOW")?;
+        let net_wm_name = atom("_NET_WM_NAME")?;
+        let cmd_atom = atom("XYEVI_CMD")?;
+
+        // _NET_SUPPORTING_WM_CHECK
+        let wm_check = atom("_NET_SUPPORTING_WM_CHECK")?;
+        let _ = conn.change_property32(
+            PropMode::REPLACE,
+            root,
+            wm_check,
+            AtomEnum::WINDOW,
+            &[root],
+        );
+
         conn.flush()?;
 
         let config = XyeviConfig::load().unwrap_or_default();
         let mode = config.mode;
+        let workspaces = vec![Vec::new(); config.workspaces.max(1) as usize];
 
-        Ok(Wm {
+        let status: Shared = Arc::new(Mutex::new(Status {
+            mode: mode.as_str().to_string(),
+            workspace: 1,
+            workspaces: config.workspaces.max(1),
+            windows: 0,
+            focused: None,
+        }));
+
+        let mut wm = Wm {
             conn,
             screen_num,
             root,
             mode,
             config,
-            windows: Vec::new(),
-        })
+            workspaces,
+            current_ws: 0,
+            focused: None,
+            name_to_keycode: HashMap::new(),
+            status,
+            wm_protocols,
+            wm_delete,
+            net_active_window,
+            net_wm_name,
+            cmd_atom,
+        };
+        wm.rebuild_keymap()?;
+        wm.grab_keys()?;
+        Ok(wm)
     }
 
     fn run(&mut self) -> Result<()> {
         println!(
-            "xyevi: запущен, режим = {} (gaps={}, border={})",
+            "xyevi: запущен, режим = {} (gaps {}/{}, border {})",
             self.mode.as_str(),
-            self.config.gaps,
+            self.config.gaps_inner,
+            self.config.gaps_outer,
             self.config.border
         );
+        info::spawn_ipc(self.status.clone(), self.cmd_atom, self.root);
+
         loop {
             let event = self.conn.wait_for_event()?;
             match event {
                 Event::MapRequest(e) => self.on_map_request(e.window)?,
                 Event::ConfigureRequest(e) => self.on_configure_request(&e)?,
-                Event::UnmapNotify(e) => {
-                    self.windows.retain(|w| *w != e.window);
-                    self.arrange()?;
-                }
-                Event::DestroyNotify(e) => {
-                    self.windows.retain(|w| *w != e.window);
-                    self.arrange()?;
-                }
+                Event::UnmapNotify(e) => self.on_unmap(e.window)?,
+                Event::DestroyNotify(e) => self.on_unmap(e.window)?,
                 Event::KeyPress(e) => self.on_key(e)?,
+                Event::ButtonPress(e) => self.on_button(e)?,
+                Event::EnterNotify(e) => self.focus(e.event)?,
+                Event::ClientMessage(e) => self.on_client_message(&e)?,
+                Event::MappingNotify(_) => {
+                    let _ = self.rebuild_keymap();
+                    let _ = self.grab_keys();
+                }
                 _ => {}
             }
         }
     }
 
+    // ---------- управление окнами ----------
+
     fn on_map_request(&mut self, win: Window) -> Result<()> {
-        self.conn
-            .change_window_attributes(win, &ChangeWindowAttributesAux::new().event_mask(
-                EventMask::ENTER_WINDOW | EventMask::PROPERTY_CHANGE,
-            ))?;
+        self.conn.change_window_attributes(
+            win,
+            &ChangeWindowAttributesAux::new().event_mask(
+                EventMask::ENTER_WINDOW
+                    | EventMask::PROPERTY_CHANGE
+                    | EventMask::FOCUS_CHANGE,
+            ),
+        )?;
         self.conn.map_window(win)?;
-        if !self.windows.contains(&win) {
-            self.windows.push(win);
+        if !self.workspaces[self.current_ws].contains(&win) {
+            self.workspaces[self.current_ws].push(win);
         }
+        self.focus(win)?;
         self.arrange()?;
         self.conn.flush()?;
+        Ok(())
+    }
+
+    fn on_unmap(&mut self, win: Window) -> Result<()> {
+        for ws in &mut self.workspaces {
+            ws.retain(|w| *w != win);
+        }
+        if self.focused == Some(win) {
+            self.focused = None;
+        }
+        self.arrange()?;
+        self.update_status();
         Ok(())
     }
 
@@ -117,15 +200,194 @@ impl Wm {
         Ok(())
     }
 
-    fn on_key(&mut self, e: KeyPressEvent) -> Result<()> {
-        // Пример обработки: по коду клавиши переключаем режим.
-        // Полноценные кейбинды (Niri-like) — из KDL в Фазе 4.
-        match e.detail {
-            26 => self.set_mode(Mode::Tiling), // 'r'
-            38 => self.set_mode(Mode::Canvas), // 'a'
-            39 => self.set_mode(Mode::Scroll), // 's'
-            24 => std::process::exit(0),       // 'q'
+    fn on_button(&mut self, e: ButtonPressEvent) -> Result<()> {
+        // Клик по окну (в т.ч. по рамке) — фокус.
+        if e.detail == 1 {
+            self.focus(e.event)?;
+        }
+        Ok(())
+    }
+
+    /// Команда от шелла через IPC (передана как ClientMessage).
+    fn on_client_message(&mut self, e: &ClientMessageEvent) -> Result<()> {
+        if e.type_ != self.cmd_atom {
+            return Ok(());
+        }
+        let code = e.data.as_data32()[0];
+        let arg = e.data.as_data32()[1];
+        match code {
+            info::cmd::SET_MODE => {
+                let m = match arg {
+                    1 => Mode::Canvas,
+                    2 => Mode::Scroll,
+                    _ => Mode::Tiling,
+                };
+                self.set_mode(m);
+            }
+            info::cmd::WORKSPACE => self.switch_workspace(arg),
+            info::cmd::RELOAD => self.reload()?,
+            info::cmd::QUIT => std::process::exit(0),
             _ => {}
+        }
+        Ok(())
+    }
+
+    /// Сделать окно активным (фокус ввода + подсветка рамки).
+    fn focus(&mut self, win: Window) -> Result<()> {
+        if self.focused == Some(win) {
+            return Ok(());
+        }
+        let active = parse_hex(&self.config.colors.active);
+        let inactive = parse_hex(&self.config.colors.inactive);
+        // Перекрасить рамки всех окон.
+        for ws in self.workspaces.clone() {
+            for w in ws {
+                let color = if w == win { active } else { inactive };
+                let _ = self.conn.change_window_attributes(
+                    w,
+                    &ChangeWindowAttributesAux::new().border_pixel(color),
+                );
+                let _ = self.conn.configure_window(
+                    w,
+                    &ConfigureWindowAux::new().border_width(self.config.border),
+                );
+            }
+        }
+        let _ = self.conn.set_input_focus(InputFocus::POINTER_ROOT, win, x11rb::CURRENT_TIME);
+        let _ = self.conn.change_property32(
+            PropMode::REPLACE,
+            self.root,
+            self.net_active_window,
+            AtomEnum::WINDOW,
+            &[win],
+        );
+        self.focused = Some(win);
+        self.update_status();
+        self.conn.flush()?;
+        Ok(())
+    }
+
+    // ---------- действия ----------
+
+    fn on_key(&mut self, e: KeyPressEvent) -> Result<()> {
+        let state = e.state & KeyButMask::from(RELEVANT);
+        let keycode = e.detail;
+        let action = self
+            .config
+            .binds
+            .iter()
+            .find(|b| {
+                self.name_to_keycode.get(&lc(&b.key)) == Some(&keycode)
+                    && req_xmods(b.mods) == u16::from(state)
+            })
+            .map(|b| b.action.clone());
+        if let Some(action) = action {
+            self.dispatch(action)?;
+        }
+        Ok(())
+    }
+
+    fn dispatch(&mut self, action: Action) -> Result<()> {
+        match action {
+            Action::Spawn(cmd) => {
+                let _ = std::process::Command::new("sh").arg("-c").arg(&cmd).spawn();
+            }
+            Action::CloseWindow => {
+                if let Some(w) = self.focused {
+                    self.close_window(w)?;
+                }
+            }
+            Action::FocusNext => self.cycle_focus(true),
+            Action::FocusPrev => self.cycle_focus(false),
+            Action::MoveNext => self.swap(true),
+            Action::MovePrev => self.swap(false),
+            Action::Workspace(n) => self.switch_workspace(n),
+            Action::MoveToWorkspace(n) => self.move_to_workspace(n)?,
+            Action::SetMode(m) => self.set_mode(m),
+            Action::Reload => self.reload()?,
+            Action::Quit => std::process::exit(0),
+        }
+        Ok(())
+    }
+
+    fn close_window(&mut self, win: Window) -> Result<()> {
+        // Вежливо: WM_DELETE_WINDOW, если поддерживается.
+        let client_msg = ClientMessageEvent::new(32, win, self.wm_protocols, [self.wm_delete, 0, 0, 0, 0]);
+        let _ = self.conn.send_event(
+            false,
+            win,
+            EventMask::NO_EVENT,
+            client_msg,
+        );
+        self.conn.flush()?;
+        Ok(())
+    }
+
+    fn cycle_focus(&mut self, forward: bool) {
+        let ws = &self.workspaces[self.current_ws];
+        if ws.is_empty() {
+            return;
+        }
+        let cur = self
+            .focused
+            .and_then(|f| ws.iter().position(|w| *w == f))
+            .unwrap_or(0);
+        let n = ws.len();
+        let next = if forward {
+            (cur + 1) % n
+        } else {
+            (cur + n - 1) % n
+        };
+        let win = ws[next];
+        let _ = self.focus(win);
+    }
+
+    fn swap(&mut self, forward: bool) {
+        let ws = &mut self.workspaces[self.current_ws];
+        if ws.len() < 2 {
+            return;
+        }
+        let cur = self
+            .focused
+            .and_then(|f| ws.iter().position(|w| *w == f))
+            .unwrap_or(0);
+        let n = ws.len();
+        let other = if forward { (cur + 1) % n } else { (cur + n - 1) % n };
+        ws.swap(cur, other);
+        let _ = self.arrange();
+    }
+
+    fn switch_workspace(&mut self, n: u32) {
+        let idx = (n as usize).saturating_sub(1);
+        if idx >= self.workspaces.len() || idx == self.current_ws {
+            return;
+        }
+        // Скрыть окна текущего, показать целевого.
+        for w in &self.workspaces[self.current_ws] {
+            let _ = self.conn.unmap_window(*w);
+        }
+        self.current_ws = idx;
+        for w in &self.workspaces[self.current_ws] {
+            let _ = self.conn.map_window(*w);
+        }
+        self.focused = None;
+        let _ = self.arrange();
+        self.update_status();
+        let _ = self.conn.flush();
+    }
+
+    fn move_to_workspace(&mut self, n: u32) -> Result<()> {
+        let idx = (n as usize).saturating_sub(1);
+        if idx >= self.workspaces.len() || idx == self.current_ws {
+            return Ok(());
+        }
+        if let Some(win) = self.focused {
+            self.workspaces[self.current_ws].retain(|w| *w != win);
+            self.workspaces[idx].push(win);
+            let _ = self.conn.unmap_window(win);
+            self.focused = None;
+            self.arrange()?;
+            self.update_status();
         }
         Ok(())
     }
@@ -135,10 +397,23 @@ impl Wm {
             self.mode = mode;
             println!("xyevi: режим -> {}", mode.as_str());
             let _ = self.arrange();
+            self.update_status();
         }
     }
 
-    /// Переложить окна согласно текущему режиму.
+    fn reload(&mut self) -> Result<()> {
+        if let Ok(cfg) = XyeviConfig::load() {
+            self.config = cfg;
+            self.rebuild_keymap()?;
+            self.grab_keys()?;
+            let _ = self.arrange();
+            println!("xyevi: конфиг перезагружен");
+        }
+        Ok(())
+    }
+
+    // ---------- раскладка ----------
+
     fn arrange(&mut self) -> Result<()> {
         let screen = &self.conn.setup().roots[self.screen_num];
         let geom = Geometry {
@@ -147,18 +422,179 @@ impl Wm {
             width: screen.width_in_pixels,
             height: screen.height_in_pixels,
         };
-        let rects = layout::arrange(self.mode, &geom, self.windows.len(), self.config.gaps);
-        for (win, r) in self.windows.iter().zip(rects.iter()) {
+        let params = LayoutParams {
+            gaps_inner: self.config.gaps_inner,
+            gaps_outer: self.config.gaps_outer,
+            master_factor: self.config.master_factor,
+            smart_gaps: self.config.smart_gaps,
+        };
+        let windows = self.workspaces[self.current_ws].clone();
+        let rects = layout::arrange(self.mode, &geom, windows.len(), &params);
+        let bw = self.config.border;
+        for (win, r) in windows.iter().zip(rects.iter()) {
             let aux = ConfigureWindowAux::new()
-                .x(r.x as i32)
-                .y(r.y as i32)
-                .width(r.w as u32)
-                .height(r.h as u32);
+                .x(r.x)
+                .y(r.y)
+                .width(r.w)
+                .height(r.h)
+                .border_width(bw);
             self.conn.configure_window(*win, &aux)?;
+        }
+        self.conn.flush()?;
+        self.update_status();
+        Ok(())
+    }
+
+    // ---------- клавиатура ----------
+
+    /// Построить карту «имя клавиши -> keycode» из раскладки X.
+    fn rebuild_keymap(&mut self) -> Result<()> {
+        let setup = self.conn.setup();
+        let min = setup.min_keycode;
+        let max = setup.max_keycode;
+        let count = max - min + 1;
+        let reply = self.conn.get_keyboard_mapping(min, count)?.reply()?;
+        let per = reply.keysyms_per_keycode as usize;
+        let mut map = HashMap::new();
+        for (i, chunk) in reply.keysyms.chunks(per.max(1)).enumerate() {
+            let keycode = min + i as u8;
+            for ks in chunk {
+                let name = keysym_name(*ks);
+                if let Some(name) = name {
+                    map.entry(lc(&name)).or_insert(keycode);
+                }
+            }
+        }
+        self.name_to_keycode = map;
+        Ok(())
+    }
+
+    /// Захватить все комбинации из конфига.
+    fn grab_keys(&mut self) -> Result<()> {
+        let root = self.root;
+        let lock_variants = [0u16, XMOD_LOCK, XMOD_MOD2, XMOD_LOCK | XMOD_MOD2];
+        for bind in &self.config.binds {
+            let keycode = match self.name_to_keycode.get(&lc(&bind.key)) {
+                Some(k) => *k,
+                None => continue,
+            };
+            let base = req_xmods(bind.mods);
+            for extra in lock_variants {
+                let _ = self.conn.grab_key(
+                    false,
+                    root,
+                    x11rb::protocol::xproto::ModMask::from(base | extra),
+                    keycode,
+                    GrabMode::ASYNC,
+                    GrabMode::ASYNC,
+                );
+            }
         }
         self.conn.flush()?;
         Ok(())
     }
+
+    // ---------- статус ----------
+
+    fn update_status(&self) {
+        if let Ok(mut s) = self.status.lock() {
+            s.mode = self.mode.as_str().to_string();
+            s.workspace = (self.current_ws + 1) as u32;
+            s.workspaces = self.workspaces.len() as u32;
+            s.windows = self.workspaces[self.current_ws].len();
+            s.focused = self.focused.and_then(|w| self.window_title(w));
+        }
+    }
+
+    fn window_title(&self, win: Window) -> Option<String> {
+        // _NET_WM_NAME (UTF8), затем WM_NAME.
+        let reply = self
+            .conn
+            .get_property(false, win, self.net_wm_name, AtomEnum::ANY, 0, 1024)
+            .ok()?
+            .reply()
+            .ok()?;
+        if !reply.value.is_empty() {
+            return Some(String::from_utf8_lossy(&reply.value).into_owned());
+        }
+        let reply = self
+            .conn
+            .get_property(false, win, AtomEnum::WM_NAME, AtomEnum::ANY, 0, 1024)
+            .ok()?
+            .reply()
+            .ok()?;
+        if !reply.value.is_empty() {
+            return Some(String::from_utf8_lossy(&reply.value).into_owned());
+        }
+        None
+    }
+}
+
+fn lc(s: &str) -> String {
+    s.to_ascii_lowercase()
+}
+
+/// Требуемые xproto-биты модификаторов для привязки.
+fn req_xmods(m: ModMask) -> u16 {
+    let mut x = 0u16;
+    if m.contains(ModMask::SHIFT) {
+        x |= XMOD_SHIFT;
+    }
+    if m.contains(ModMask::CTRL) {
+        x |= XMOD_CTRL;
+    }
+    if m.contains(ModMask::ALT) {
+        x |= XMOD_MOD1;
+    }
+    if m.contains(ModMask::SUPER) {
+        x |= XMOD_MOD4;
+    }
+    x
+}
+
+/// Разобрать `#RRGGBB` в пиксель (для TrueColor визуала).
+fn parse_hex(s: &str) -> u32 {
+    u32::from_str_radix(s.trim_start_matches('#'), 16).unwrap_or(0)
+}
+
+/// Имя keysym → человекочитаемое имя для сопоставления с конфигом.
+fn keysym_name(ks: u32) -> Option<String> {
+    // Печатная латиница/цифры/знаки.
+    if (0x20..=0x7e).contains(&ks) {
+        return Some((ks as u8 as char).to_string());
+    }
+    let name = match ks {
+        0xff0d => "Return",
+        0xff1b => "Escape",
+        0xff09 => "Tab",
+        0x0020 => "space",
+        0xff08 => "BackSpace",
+        0xffff => "Delete",
+        0xff51 => "Left",
+        0xff52 => "Up",
+        0xff53 => "Right",
+        0xff54 => "Down",
+        0xff50 => "Home",
+        0xff57 => "End",
+        0xff55 => "Page_Up",
+        0xff56 => "Page_Down",
+        0xff63 => "Insert",
+        0xff61 => "Print",
+        0xffbe => "F1",
+        0xffbf => "F2",
+        0xffc0 => "F3",
+        0xffc1 => "F4",
+        0xffc2 => "F5",
+        0xffc3 => "F6",
+        0xffc4 => "F7",
+        0xffc5 => "F8",
+        0xffc6 => "F9",
+        0xffc7 => "F10",
+        0xffc8 => "F11",
+        0xffc9 => "F12",
+        _ => return None,
+    };
+    Some(name.to_string())
 }
 
 fn main() -> Result<()> {

@@ -1,0 +1,327 @@
+// Окно настроек xyevi-shell: полный набор параметров окон + системные панели.
+import { Palette } from "panel.slint";
+import { Slider, CheckBox, ScrollView } from "std-widgets.slint";
+
+export global Settings {
+    in-out property <int> current-tab: 0;
+    // Окна
+    in-out property <string> mode: "tiling";
+    in-out property <int> gaps-inner: 8;
+    in-out property <int> gaps-outer: 12;
+    in-out property <int> border-width: 2;
+    in-out property <string> border-active: "#D98A9B";
+    in-out property <string> border-inactive: "#4A3A40";
+    in-out property <float> master-percent: 60.0;
+    in-out property <bool> smart-gaps: true;
+    in-out property <int> workspaces: 9;
+    in-out property <string> focus-follows: "click";
+    in-out property <bool> animations: true;
+    in-out property <int> animation-ms: 150;
+    in-out property <string> theme: "axyevsi-wine";
+    // Панель
+    in-out property <bool> panel-top: true;
+    in-out property <int> panel-height: 30;
+    in-out property <bool> show-battery: true;
+    in-out property <bool> show-clock: true;
+    in-out property <bool> show-network: true;
+    in-out property <bool> show-volume: true;
+    in-out property <bool> show-tray: true;
+    // Система
+    in-out property <string> hostname: "axyevsi";
+    in-out property <string> net-iface: "wlan0";
+    in-out property <bool> wifi-enabled: true;
+    in-out property <float> volume: 65.0;
+    in-out property <bool> muted: false;
+    in-out property <string> username: "user";
+    in-out property <string> full-name: "Пользователь";
+    in-out property <string> update-channel: "stable";
+
+    callback set-mode(string);
+    callback save();
+    callback reset();
+    callback close();
+    callback check-updates();
+    callback toggle-mute();
+}
+
+component Section inherits Rectangle {
+    in property <string> title: "";
+    background: Palette.surface;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Palette.primary;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        Text {
+            text: root.title;
+            color: Palette.accent-hi;
+            font-size: 15px;
+            font-weight: 700;
+        }
+        @children
+    }
+}
+
+component Row inherits HorizontalLayout {
+    in property <string> label: "";
+    spacing: 10px;
+    alignment: center;
+    Text {
+        text: root.label;
+        color: Palette.fg;
+        font-size: 13px;
+        width: 190px;
+    }
+    @children
+}
+
+component NumField inherits Rectangle {
+    in-out property <int> value: 0;
+    in property <int> min: 0;
+    in property <int> max: 100;
+    height: 30px;
+    width: 140px;
+    background: Palette.bg;
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: Palette.muted;
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 4px;
+        Text {
+            text: "−";
+            color: Palette.accent-hi;
+            font-size: 16px;
+            vertical-alignment: center;
+            width: 20px;
+            horizontal-alignment: center;
+            TouchArea { clicked => { if (root.value > root.min) { root.value -= 1; } } }
+        }
+        Text {
+            text: root.value;
+            color: Palette.fg;
+            font-size: 13px;
+            horizontal-stretch: 1;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        Text {
+            text: "+";
+            color: Palette.accent-hi;
+            font-size: 16px;
+            vertical-alignment: center;
+            width: 20px;
+            horizontal-alignment: center;
+            TouchArea { clicked => { if (root.value < root.max) { root.value += 1; } } }
+        }
+    }
+}
+
+component Btn inherits Rectangle {
+    in property <string> text: "";
+    in property <bool> primary: false;
+    callback clicked();
+    height: 32px;
+    min-width: 90px;
+    background: root.primary ? Palette.accent : Palette.surface;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Palette.primary;
+    Text {
+        text: root.text;
+        color: root.primary ? #F2D9E0 : Palette.accent-hi;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+export component SettingsWindow inherits Window {
+    title: "Настройки axyevsi";
+    width: 900px;
+    height: 620px;
+    background: Palette.bg;
+    default-font-family: "sans-serif";
+
+    HorizontalLayout {
+        // Боковая панель вкладок
+        Rectangle {
+            width: 210px;
+            background: Palette.surface;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 6px;
+                Text {
+                    text: "axyevsi";
+                    color: Palette.accent-hi;
+                    font-size: 22px;
+                    font-weight: 800;
+                }
+                Text {
+                    text: "Настройки системы";
+                    color: Palette.muted;
+                    font-size: 12px;
+                }
+                Rectangle { height: 8px; background: transparent; }
+                for t[i] in ["Окна", "Панель", "Тема", "Сеть", "Звук", "Пользователи", "Обновления"] : Rectangle {
+                    height: 38px;
+                    border-radius: 6px;
+                    background: Settings.current-tab == i ? Palette.primary : transparent;
+                    Text {
+                        x: 12px;
+                        text: t;
+                        color: Settings.current-tab == i ? Palette.accent-hi : Palette.fg;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                    }
+                    TouchArea { clicked => { Settings.current-tab = i; } }
+                }
+                Rectangle { vertical-stretch: 1; background: transparent; }
+                Btn { text: "Сохранить"; primary: true; clicked => { Settings.save(); } }
+                Btn { text: "Сбросить"; clicked => { Settings.reset(); } }
+            }
+        }
+
+        // Контент
+        ScrollView {
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+
+                // Вкладка 0 — Окна
+                if Settings.current-tab == 0 : VerticalLayout {
+                    spacing: 12px;
+                    Text { text: "Окна и рабочий стол"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    Section {
+                        title: "Режим раскладки";
+                        HorizontalLayout {
+                            spacing: 8px;
+                            for m in ["tiling", "canvas", "scroll"] : Btn {
+                                text: m;
+                                primary: Settings.mode == m;
+                                clicked => { Settings.mode = m; Settings.set-mode(m); }
+                            }
+                        }
+                    }
+                    Section {
+                        title: "Отступы и рамки";
+                        Row { label: "Внутренние отступы (gaps):"; NumField { value <=> Settings.gaps-inner; max: 64; } }
+                        Row { label: "Внешние отступы:"; NumField { value <=> Settings.gaps-outer; max: 64; } }
+                        Row { label: "Толщина рамки:"; NumField { value <=> Settings.border-width; max: 12; } }
+                        Row { label: "Цвет активной рамки:"; Text { text: Settings.border-active; color: Palette.accent-hi; } }
+                        Row { label: "Цвет неактивной:"; Text { text: Settings.border-inactive; color: Palette.fg; } }
+                    }
+                    Section {
+                        title: "Раскладка";
+                        Row { label: "Доля master (%):"; Slider { minimum: 10; maximum: 90; value <=> Settings.master-percent; } }
+                        Row { label: "Умные отступы (smart gaps):"; CheckBox { checked <=> Settings.smart-gaps; } }
+                        Row { label: "Число воркспейсов:"; NumField { value <=> Settings.workspaces; min: 1; max: 16; } }
+                    }
+                    Section {
+                        title: "Фокус и анимации";
+                        Row { label: "Фокус следует за:"; Text { text: Settings.focus-follows; color: Palette.fg; } }
+                        Row { label: "Включить анимации:"; CheckBox { checked <=> Settings.animations; } }
+                        Row { label: "Длительность (мс):"; NumField { value <=> Settings.animation-ms; max: 1000; } }
+                    }
+                    Section {
+                        title: "Горячие клавиши";
+                        Text { text: "Правка — ~/.config/xyevi/config.kdl (Mod+Shift+R перечитывает)."; color: Palette.muted; font-size: 12px; }
+                        Text { text: "Mod+Return — терминал · Mod+Q — закрыть · Mod+J/K — фокус"; color: Palette.fg; font-size: 13px; }
+                        Text { text: "Mod+R/A/S — режимы · Mod+1..9 — воркспейсы"; color: Palette.fg; font-size: 13px; }
+                    }
+                }
+
+                // Вкладка 1 — Панель
+                if Settings.current-tab == 1 : VerticalLayout {
+                    spacing: 12px;
+                    Text { text: "Панель"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    Section {
+                        title: "Расположение и размер";
+                        Row { label: "Панель сверху:"; CheckBox { checked <=> Settings.panel-top; } }
+                        Row { label: "Высота панели (px):"; NumField { value <=> Settings.panel-height; min: 20; max: 60; } }
+                    }
+                    Section {
+                        title: "Индикаторы";
+                        Row { label: "Батарея:"; CheckBox { checked <=> Settings.show-battery; } }
+                        Row { label: "Часы:"; CheckBox { checked <=> Settings.show-clock; } }
+                        Row { label: "Сеть:"; CheckBox { checked <=> Settings.show-network; } }
+                        Row { label: "Звук:"; CheckBox { checked <=> Settings.show-volume; } }
+                        Row { label: "Системный лоток:"; CheckBox { checked <=> Settings.show-tray; } }
+                    }
+                }
+
+                // Вкладка 2 — Тема
+                if Settings.current-tab == 2 : VerticalLayout {
+                    spacing: 12px;
+                    Text { text: "Оформление"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    Section {
+                        title: "Палитра (wine)";
+                        HorizontalLayout {
+                            spacing: 6px;
+                            for c in [#240A12, #4A1020, #7A1F3D, #A83D5A, #D98A9B, #4A3A40] : Rectangle {
+                                width: 56px;
+                                height: 56px;
+                                border-radius: 8px;
+                                background: c;
+                                border-width: 1px;
+                                border-color: Palette.muted;
+                            }
+                        }
+                        Row { label: "Тема:"; Text { text: Settings.theme; color: Palette.fg; } }
+                    }
+                }
+
+                // Вкладка 3 — Сеть
+                if Settings.current-tab == 3 : VerticalLayout {
+                    spacing: 12px;
+                    Text { text: "Сеть"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    Section {
+                        title: "Подключение";
+                        Row { label: "Имя хоста:"; Text { text: Settings.hostname; color: Palette.fg; } }
+                        Row { label: "Интерфейс:"; Text { text: Settings.net-iface; color: Palette.fg; } }
+                        Row { label: "Wi-Fi включён:"; CheckBox { checked <=> Settings.wifi-enabled; } }
+                    }
+                }
+
+                // Вкладка 4 — Звук
+                if Settings.current-tab == 4 : VerticalLayout {
+                    spacing: 12px;
+                    Text { text: "Звук"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    Section {
+                        title: "Громкость";
+                        Row { label: "Уровень (%):"; Slider { minimum: 0; maximum: 100; value <=> Settings.volume; } }
+                        Row { label: "Без звука:"; CheckBox { checked <=> Settings.muted; toggled => { Settings.toggle-mute(); } } }
+                    }
+                }
+
+                // Вкладка 5 — Пользователи
+                if Settings.current-tab == 5 : VerticalLayout {
+                    spacing: 12px;
+                    Text { text: "Пользователи"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    Section {
+                        title: "Текущий пользователь";
+                        Row { label: "Логин:"; Text { text: Settings.username; color: Palette.fg; } }
+                        Row { label: "Полное имя:"; Text { text: Settings.full-name; color: Palette.fg; } }
+                    }
+                }
+
+                // Вкладка 6 — Обновления
+                if Settings.current-tab == 6 : VerticalLayout {
+                    spacing: 12px;
+                    Text { text: "Обновления"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    Section {
+                        title: "Пакеты axy";
+                        Row { label: "Канал обновлений:"; Text { text: Settings.update-channel; color: Palette.fg; } }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Btn { text: "Проверить обновления"; primary: true; clicked => { Settings.check-updates(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
