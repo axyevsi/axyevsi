@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["axy", "installer", "desktop/xyevi", "desktop/xyevi-shell", "axybuild"]
+members = ["axy", "installer", "desktop/xyevi", "desktop/xyevi-shell", "axybuild", "iso"]
 
 [workspace.package]
 version = "0.1.0"

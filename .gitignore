@@ -3,3 +3,7 @@
 *.zst
 /repo/*.axy
 *.tmp
+# артефакты сборки ISO
+iso/work/
+iso/out/
+*.iso
