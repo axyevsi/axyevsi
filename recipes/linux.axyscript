@@ -1,0 +1,47 @@
+# linux — собственное ядро axyevsi (сборка из upstream-исходников kernel.org)
+#
+# Это НАШЕ ядро, а не пакет чужого дистрибутива: исходники берутся напрямую
+# с kernel.org, конфиг — наш (config-axyevsi), суффикс LOCALVERSION="-axyevsi".
+# Итоговый `uname -r` => 7.3.11-axyevsi.
+name        linux
+version     7.3.11
+release     1
+description "axyevsi Linux kernel (own build from upstream sources)"
+arch        x86_64
+license     GPL-2.0-only
+url         https://www.kernel.org
+
+makedepends gcc make flex bison bc perl openssl elfutils cpio zstd kmod
+
+source      https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.11.tar.xz
+source      local:config-axyevsi
+
+build:
+    # Конфиг: наш config-axyevsi; если не найден — берём текущий /proc/config.gz.
+    if [ -f "$RECIPE_DIR/config-axyevsi" ]; then
+        cp "$RECIPE_DIR/config-axyevsi" .config
+    elif [ -f /proc/config.gz ]; then
+        zcat /proc/config.gz > .config
+    else
+        make defconfig
+    fi
+    ./scripts/config --disable LOCALVERSION_AUTO
+    ./scripts/config --set-str LOCALVERSION "-axyevsi"
+    ./scripts/config --enable SQUASHFS
+    ./scripts/config --enable OVERLAY_FS
+    ./scripts/config --enable BLK_DEV_INITRD
+    make olddefconfig
+    make -j"$(nproc)" bzImage modules
+
+install:
+    mkdir -p "$STAGE/payload/boot" "$STAGE/payload/usr"
+    make INSTALL_MOD_PATH="$STAGE/payload" modules_install
+    # Убираем symlink build/source (ведут в дерево сборки, в пакете не нужны).
+    rm -f "$STAGE/payload/usr/lib/modules/"*/build \
+          "$STAGE/payload/usr/lib/modules/"*/source
+    install -Dm644 arch/x86/boot/bzImage \
+        "$STAGE/payload/boot/vmlinuz-$PKG_VERSION-axyevsi"
+    install -Dm644 System.map \
+        "$STAGE/payload/boot/System.map-$PKG_VERSION-axyevsi"
+    install -Dm644 .config \
+        "$STAGE/payload/boot/config-$PKG_VERSION-axyevsi"
