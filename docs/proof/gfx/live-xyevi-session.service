@@ -1,0 +1,16 @@
+[Unit]
+Description=axyevsi graphical session (Xorg + xyevi + xyevi-shell)
+After=systemd-udev-settle.service local-fs.target systemd-tmpfiles-setup.service
+Wants=dbus.service
+[Service]
+Type=simple
+Environment=HOME=/root
+Environment=USER=root
+Environment=LOGNAME=root
+Environment=XDG_RUNTIME_DIR=/run/user/0
+ExecStartPre=/bin/bash -c 'echo "<2>[xyevi-session] unit starting" > /dev/kmsg'
+ExecStart=/usr/bin/xyevi-session-launch
+ExecStopPost=/bin/bash -c 'echo "<2>[xyevi-session] unit stopped result=$SERVICE_RESULT" > /dev/kmsg'
+Restart=no
+[Install]
+WantedBy=graphical.target multi-user.target

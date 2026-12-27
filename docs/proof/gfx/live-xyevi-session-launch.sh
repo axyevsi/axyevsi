@@ -1,0 +1,44 @@
+#!/bin/bash
+log() { echo "<2>[launch] $*" > /dev/kmsg; }
+kmsgfile() { while IFS= read -r l; do echo "<2>[launch] $l" > /dev/kmsg; done; }
+log "start v10 (modprobe bochs + direct Xorg)"
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+export HOME=/root
+export XDG_RUNTIME_DIR=/run/user/0
+mkdir -p "$XDG_RUNTIME_DIR" /tmp/.X11-unix 2>/dev/null
+chmod 1777 /tmp/.X11-unix 2>/dev/null
+rm -f /tmp/.X11-unix/X0 /tmp/.X0-lock
+modprobe bochs 2>&1 | kmsgfile
+sleep 1
+log "dri: $(ls /dev/dri 2>/dev/null | tr '\n' ' ')"
+for i in $(seq 1 10); do [ -e /dev/dri/card0 ] && break; sleep 1; done
+/usr/bin/Xorg :0 -config /etc/X11/xorg.conf -logfile /tmp/Xorg.0.log -noreset > /tmp/xorg.out 2>&1 &
+XPID=$!
+log "xorg pid $XPID"
+for i in $(seq 1 45); do
+  [ -S /tmp/.X11-unix/X0 ] && break
+  sleep 1
+done
+log "after loop socket=$(ls /tmp/.X11-unix 2>/dev/null | tr '\n' ' ')"
+if ! kill -0 "$XPID" 2>/dev/null; then
+  log "xorg dead; xorg.0.log tail:"
+  tail -60 /tmp/Xorg.0.log 2>/dev/null | kmsgfile
+  exit 1
+fi
+log "xorg alive"
+export DISPLAY=:0
+setxkbmap -query 2>&1 | kmsgfile
+xrdb -merge /etc/X11/Xresources 2>/dev/null || true
+/usr/bin/xyevi > /tmp/xyevi.log 2>&1 &
+sleep 1
+/usr/bin/xyevi-shell > /tmp/xyevi-shell.log 2>&1 &
+sleep 1
+xterm -fa "DejaVu Sans Mono" -fs 10 -geometry 92x30 -e /usr/bin/bash -c 'L=/usr/share/axyevsi/ascii/logo-ansi.txt; if [ -f "$L" ]; then /usr/bin/fastfetch --logo "$L"; else /usr/bin/fastfetch; fi; exec /usr/bin/bash' > /tmp/xterm.log 2>&1 &
+log "clients spawned"
+sleep 10
+log "--- xyevi.log ---"; tail -20 /tmp/xyevi.log 2>/dev/null | kmsgfile
+log "--- xyevi-shell.log ---"; tail -20 /tmp/xyevi-shell.log 2>/dev/null | kmsgfile
+log "--- xterm.log ---"; tail -10 /tmp/xterm.log 2>/dev/null | kmsgfile
+log "--- xorg key lines ---"; grep -E 'VT|vt|modeset|screen|EE|WW|Fatal|modesetting' /tmp/Xorg.0.log 2>/dev/null | tail -25 | kmsgfile
+wait "$XPID"
+log "xorg exited"

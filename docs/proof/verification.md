@@ -104,21 +104,112 @@ identity     : uid=0(root) gid=0(root) groups=0(root)
 - `xyevi` и `xyevi-shell` присутствуют в `/usr/bin`;
 - работа под root.
 
-## 4. Что отложено (следующий этап)
+## 4. Графическая X-сессия: Xorg + xyevi + xyevi-shell (QEMU)
 
-- **Графическая X-сессия**: iso-корень `/opt/axyroot` пока без Xorg/X11-стека
-  (нужно ~15 X-библиотек). Текущий DE-минимум — лёгкий Rust-стек
-  (xyevi + xyevi-shell + artwork); полноценная графическая сессия xyevi (и
-  Hyprland/Niri/XFCE/vxwm в установщике) — следующий milestone.
+X11-стек (Xorg 26.1.0, modesetting, libinput, xterm 414, шрифты, xkeyboard-config
+и библиотеки X11/XCB) перепакован из бинарных пакетов Arch в формат `.axy`
+скриптами из `docs/proof/gfx/` (`resolve3.py`, `importer.py`, `import4.py`) и
+установлен нашим `axy` в корень `/opt/gfxroot` — **129 пакетов**, в репозитории
+**140 `.axy`** (138 X-пакетов + `fastfetch` и `yyjson`). Для winit/Slint
+дополнительно добавлены `libxkbcommon`,
+`libxkbcommon-x11`, `libxi`, `libxcursor`, `libxinerama`, `libxfixes`: winit
+загружает Xlib через `dlopen`, поэтому обычные зависимости pacman их не тянут.
+
+Загрузка на своём ядре `7.3.11-axyevsi` (QEMU, `-vga std`, virtio-диск,
+статический `/init` → `/tmp/gfxboot.sh`, 1024×768):
+
+```
+#  axyevsi FULL GRAPHICAL BOOT PROOF (Xorg + xyevi + xyevi-shell)
+[axyevsi] kernel : 7.3.11-axyevsi
+[axyevsi] rootfs : axyevsi ext4 on /dev/vda
+[gfxboot] modprobe bochs
+bochs loaded
+[gfxboot] /dev/dri: card0
+[gfxboot] /dev/input: event0 event1
+[gfxboot] setxkbmap test:
+rules:      evdev
+model:      pc105
+layout:     us
+SETXKBMAP_OK
+[gfxboot] xyevi log:
+xyevi: запущен, режим = tiling (gaps 8/12, border 2)
+[gfxboot] shell log:
+Error watching for xdg desktop settings: ... (некритично: нет /run/user/0/bus)
+```
+
+Скриншот, снятый из QEMU через monitor `screendump` (PPM → PNG):
+
+![Xorg + xyevi + xyevi-shell в QEMU](xyevi-graphical-desktop.png)
+
+На скриншоте: слева окно `xterm` (`XTERM_RUN_OK`), справа панель
+**xyevi-shell** (Slint): индикатор режима `tiling`, рабочие столы 1–9,
+подпись `xyevi-panel`.
+
+Что доказано:
+- Xorg 1.26.1 (modesetting) работает на `/dev/dri/card0` в QEMU;
+- `xyevi` — наш тайловый WM — запускается и управляет окнами;
+- `xyevi-shell` (Slint/winit) рендерит панель поверх X11;
+- `xterm` запускается как X-клиент, `setxkbmap` настраивает раскладку;
+- всё это работает на нашем ядре `7.3.11-axyevsi` с rootfs, установленным
+  нашим `axy`.
+
+## 5. Live-ISO с графикой: Xorg + xyevi + xyevi-shell + fastfetch
+
+X11-стек (118 пакетов из нашего репозитория, включая `xorg-server 26.1.0`,
+`xf86-input-libinput`, `xterm`, `ttf-dejavu`, `fastfetch 2.73.1` и `yyjson`)
+установлен нашим `axy` в корень live-ISO `/opt/axyroot`. Автозапуск —
+systemd-юнит `xyevi-session.service` (`/usr/bin/xyevi-session-launch`,
+см. `docs/proof/gfx/live-xyevi-session.*`): `modprobe bochs` → `Xorg :0`
+(modesetting, 1280×800) → `xyevi` → `xyevi-shell` → `xterm`, в котором сразу
+выполняется `fastfetch --logo /usr/share/axyevsi/ascii/logo-ansi.txt`;
+`getty@tty1` замаскирован (`→ /dev/null`), логи лаунчера идут в `/dev/kmsg`.
+
+Лог загрузки ISO в QEMU (`-cdrom axyevsi.iso -boot d -vga std`):
+
+```
+[xyevi-session] unit starting
+[launch] start v10 (modprobe bochs + direct Xorg)
+[launch] dri: card0
+[launch] xorg pid 711
+[launch] after loop socket=X0
+[launch] xorg alive
+[launch] rules:      evdev
+[launch] model:      pc105
+[launch] layout:     us
+[launch] clients spawned
+[launch] xyevi: запущен, режим = tiling (gaps 8/12, border 2)
+[launch] Output Virtual-1 using initial mode 1280x800 +0+0
+```
+
+Скриншот загруженного live-ISO (QEMU monitor `screendump` → PNG):
+
+![Live-ISO: xterm с fastfetch и панель xyevi-shell](iso-graphical-live.png)
+
+На скриншоте:
+- слева — окно **xterm** с выводом **fastfetch**: логотип `axyevsi`,
+  `OS: axyevsi Linux 0.1 (wine) x86_64`, `Kernel: Linux 7.3.11-axyevsi`,
+  `Display (Virtual-1): 1280x800`, `Terminal: xterm 414`, `QEMU`, и приглашение
+  `[root@axyevsi /]#`;
+- справа — панель **xyevi-shell** (Slint): режим `tiling`, рабочие столы 1–9,
+  подпись `xyevi-panel`.
+
+## 6. Что отложено (следующий этап)
+
+- **Установщик**: для сессий Hyprland/Niri/vxwm/XFCE в репозитории пока нет
+  самих пакетов этих DE (есть X-база и `xyevi`/`xyevi-shell`).
+- **Публикация ISO**: выложить `axyevsi.iso` на GitHub-релиз (нужны доступы
+  владельца).
 - Косметика (не блокирует): предупреждение
   `libncursesw.so.6: no version information available` (ncurses собран без
-  version-tag); отсутствует `awk`/`gawk` в минимальном наборе (сами бинарники
-  на месте — на нём спотыкался только `awk`-вывод тестового скрипта).
+  version-tag); в минимальном наборе нет `awk`/`gawk`, `procps-ng`.
 
-## 5. Вывод
+## 7. Вывод
 
 Пакетный разрыв закрыт: минимальный набор из **14 пакетов** (база + util-linux +
 kmod + systemd + лёгкий Rust-DE) собирается нашими рецептами, ставится нашим
-`axy` и **грузится в рабочую систему на собственном ядре**. Это подтверждает
-уровень L3: свой пакетный менеджер, свой репозиторий, свои рецепты, свой
-установщик и собственное ядро.
+`axy` и **грузится в рабочую систему на собственном ядре**. Сверх этого
+подтверждена **полноценная графическая сессия X11** — сначала в QEMU на
+проверочном образе, затем в **загрузочном live-ISO**: Xorg + `xyevi` +
+`xyevi-shell` + `xterm` с `fastfetch`. Это подтверждает уровень L3: свой
+пакетный менеджер, свой репозиторий, свои рецепты, свой установщик,
+собственное ядро и своя графика.
