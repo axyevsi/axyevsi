@@ -4,7 +4,7 @@
 //! Подтверждение → Установка → Готово.
 
 use crate::desktops::{self, DesktopEntry};
-use crate::system::{self, DryRun, Installer, RealSystem};
+use crate::system::{self, DryRun, Installer, RealSystem, SystemConfig};
 use anyhow::Result;
 use crossterm::event::{self, Event, KeyCode, KeyEventKind};
 use crossterm::execute;
@@ -26,6 +26,7 @@ enum Step {
     Filesystem,
     Desktop,
     Extras,
+    System,
     User,
     Confirm,
     Installing,
@@ -42,6 +43,8 @@ pub struct App {
     extras: Vec<desktops::ExtraGroup>,
     extra_sel: Vec<bool>,
     extra_idx: usize,
+    sys_cfg: SystemConfig,
+    sys_field: usize, // 0=host 1=tz 2=locale 3=keymap
     username: String,
     password: String,
     user_field: usize, // 0=user,1=pass
@@ -64,6 +67,8 @@ impl App {
             extras,
             extra_sel,
             extra_idx: 0,
+            sys_cfg: SystemConfig::default(),
+            sys_field: 0,
             username: String::from("user"),
             password: String::new(),
             user_field: 0,
@@ -86,13 +91,23 @@ impl App {
         pkgs
     }
 
+    fn sys_field_str_mut(&mut self) -> &mut String {
+        match self.sys_field {
+            0 => &mut self.sys_cfg.hostname,
+            1 => &mut self.sys_cfg.timezone,
+            2 => &mut self.sys_cfg.locale,
+            _ => &mut self.sys_cfg.keymap,
+        }
+    }
+
     fn next(&mut self) {
         self.step = match self.step {
             Step::Welcome => Step::Disk,
             Step::Disk => Step::Filesystem,
             Step::Filesystem => Step::Desktop,
             Step::Desktop => Step::Extras,
-            Step::Extras => Step::User,
+            Step::Extras => Step::System,
+            Step::System => Step::User,
             Step::User => Step::Confirm,
             Step::Confirm => {
                 self.log.clear();
@@ -108,7 +123,8 @@ impl App {
             Step::Filesystem => Step::Disk,
             Step::Desktop => Step::Filesystem,
             Step::Extras => Step::Desktop,
-            Step::User => Step::Extras,
+            Step::System => Step::Extras,
+            Step::User => Step::System,
             Step::Confirm => Step::User,
             other => other,
         };
@@ -168,6 +184,19 @@ impl App {
                 }
                 KeyCode::Enter => self.next(),
                 KeyCode::Esc => self.prev(),
+                _ => {}
+            },
+            Step::System => match code {
+                KeyCode::Tab | KeyCode::Down => self.sys_field = (self.sys_field + 1) % 4,
+                KeyCode::Up => self.sys_field = (self.sys_field + 3) % 4,
+                KeyCode::Enter => self.next(),
+                KeyCode::Esc => self.prev(),
+                KeyCode::Backspace => {
+                    self.sys_field_str_mut().pop();
+                }
+                KeyCode::Char(c) => {
+                    self.sys_field_str_mut().push(c);
+                }
                 _ => {}
             },
             Step::User => match code {
@@ -272,6 +301,11 @@ fn run_installation(app: &mut App) -> Result<()> {
     app.log.push("✓ пакеты установлены".into());
     sys.write_os_release(&root)?;
     app.log.push("✓ os-release записан".into());
+    sys.configure_system(&root, &app.sys_cfg.clone())?;
+    app.log.push(format!(
+        "✓ система настроена (host={} tz={} locale={} keymap={})",
+        app.sys_cfg.hostname, app.sys_cfg.timezone, app.sys_cfg.locale, app.sys_cfg.keymap
+    ));
     sys.create_user(&root, &app.username, &app.password)?;
     app.log.push(format!("✓ пользователь {} создан", app.username));
     sys.install_bootloader(&disk, &root)?;
@@ -316,6 +350,7 @@ fn draw(f: &mut ratatui::Frame, app: &App) {
         Step::Filesystem => draw_fs(f, app, inner),
         Step::Desktop => draw_desktop(f, app, inner),
         Step::Extras => draw_extras(f, app, inner),
+        Step::System => draw_system(f, app, inner),
         Step::User => draw_user(f, app, inner),
         Step::Confirm => draw_confirm(f, app, inner),
         Step::Installing | Step::Done => draw_install(f, app, inner),
@@ -330,12 +365,13 @@ fn draw(f: &mut ratatui::Frame, app: &App) {
 fn step_title(s: Step) -> &'static str {
     match s {
         Step::Welcome => "Добро пожаловать",
-        Step::Disk => "1/6 — Выбор диска",
-        Step::Filesystem => "2/6 — Файловая система",
-        Step::Desktop => "3/6 — Окружение / WM",
-        Step::Extras => "4/6 — Дополнительные пакеты",
-        Step::User => "5/6 — Пользователь",
-        Step::Confirm => "6/6 — Подтверждение",
+        Step::Disk => "1/7 — Выбор диска",
+        Step::Filesystem => "2/7 — Файловая система",
+        Step::Desktop => "3/7 — Окружение / WM",
+        Step::Extras => "4/7 — Дополнительные пакеты",
+        Step::System => "5/7 — Параметры системы",
+        Step::User => "6/7 — Пользователь",
+        Step::Confirm => "7/7 — Подтверждение",
         Step::Installing => "Установка",
         Step::Done => "Готово",
     }
@@ -348,6 +384,7 @@ fn hint(s: Step) -> &'static str {
         Step::Filesystem => " 1/2 или ↑/↓ — ФС   Enter — далее   Esc — назад",
         Step::Desktop => " ↑/↓ — выбор DE/WM   Enter — далее   Esc — назад",
         Step::Extras => " ↑/↓ — навигация   Space — вкл/выкл   Enter — далее   Esc — назад",
+        Step::System => " Tab — поле   ввод   Enter — далее   Esc — назад",
         Step::User => " Tab — поле   ввод   Enter — далее   Esc — назад",
         Step::Confirm => " Enter — установить   Esc — назад   q — выход",
         Step::Installing => " идёт установка…",
@@ -470,6 +507,32 @@ fn draw_user(f: &mut ratatui::Frame, app: &App, area: Rect) {
     f.render_widget(Paragraph::new(lines), area);
 }
 
+fn draw_system(f: &mut ratatui::Frame, app: &App, area: Rect) {
+    let field = |active: bool, label: &str, val: &str| {
+        let style = if active {
+            Style::default().fg(Color::Rgb(217, 138, 155)).add_modifier(Modifier::BOLD)
+        } else {
+            Style::default()
+        };
+        Line::from(Span::styled(format!("  {label:<10} {val}_"), style))
+    };
+    let cfg = &app.sys_cfg;
+    let lines = vec![
+        Line::from("  Базовая конфигурация системы:"),
+        Line::from(""),
+        field(app.sys_field == 0, "Hostname:", &cfg.hostname),
+        field(app.sys_field == 1, "Timezone:", &cfg.timezone),
+        field(app.sys_field == 2, "Locale:", &cfg.locale),
+        field(app.sys_field == 3, "Keymap:", &cfg.keymap),
+        Line::from(""),
+        Line::from(Span::styled(
+            "  Примеры: Europe/Moscow, en_US.UTF-8, ru_RU.UTF-8, us, ru",
+            Style::default().fg(Color::Rgb(120, 120, 130)),
+        )),
+    ];
+    f.render_widget(Paragraph::new(lines), area);
+}
+
 fn draw_confirm(f: &mut ratatui::Frame, app: &App, area: Rect) {
     let pkgs = app.selected_packages();
     let mut lines = vec![
@@ -478,6 +541,9 @@ fn draw_confirm(f: &mut ratatui::Frame, app: &App, area: Rect) {
         Line::from(format!("  Диск:      {}", app.disks[app.disk_idx])),
         Line::from(format!("  ФС:        {}", app.root_fs)),
         Line::from(format!("  DE/WM:     {}", app.desktops[app.de_idx].name)),
+        Line::from(format!("  Hostname:  {}", app.sys_cfg.hostname)),
+        Line::from(format!("  Timezone:  {}", app.sys_cfg.timezone)),
+        Line::from(format!("  Locale:    {}", app.sys_cfg.locale)),
         Line::from(format!("  Пользователь: {}", app.username)),
         Line::from(format!("  Пакетов:   {}", pkgs.len())),
         Line::from(""),
