@@ -189,7 +189,8 @@ systemd-юнит `xyevi-session.service` (`/usr/bin/xyevi-session-launch`,
 - слева — окно **xterm** с выводом **fastfetch**: логотип `axyevsi`,
   `OS: axyevsi Linux 0.1 (wine) x86_64`, `Kernel: Linux 7.3.11-axyevsi`,
   `Display (Virtual-1): 1280x800`, `Terminal: xterm 414`, `QEMU`, и приглашение
-  `[root@axyevsi /]#`;
+  `[root@axyevsi /]#`; цвета ключей/заголовка/разделителей взяты из палитры
+  `axyevsi-wine` (`#A83D5A`, `#D04D6D`, `#7A1F3D`) — под цвет логотипа и панели;
 - справа — панель **xyevi-shell** (Slint): режим `tiling`, рабочие столы 1–9,
   подпись `xyevi-panel`.
 

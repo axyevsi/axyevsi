@@ -33,7 +33,7 @@ xrdb -merge /etc/X11/Xresources 2>/dev/null || true
 sleep 1
 /usr/bin/xyevi-shell > /tmp/xyevi-shell.log 2>&1 &
 sleep 1
-xterm -fa "DejaVu Sans Mono" -fs 10 -geometry 92x30 -e /usr/bin/bash -c 'L=/usr/share/axyevsi/ascii/logo-ansi.txt; if [ -f "$L" ]; then /usr/bin/fastfetch --logo "$L"; else /usr/bin/fastfetch; fi; exec /usr/bin/bash' > /tmp/xterm.log 2>&1 &
+xterm -fa "DejaVu Sans Mono" -fs 10 -geometry 92x30 -e /usr/bin/bash -c 'L=/usr/share/axyevsi/ascii/logo-ansi.txt; if [ -f "$L" ]; then /usr/bin/fastfetch --logo "$L" --color-keys "#A83D5A" --color-title "#D04D6D" --color-separator "#7A1F3D"; else /usr/bin/fastfetch --color-keys "#A83D5A" --color-title "#D04D6D" --color-separator "#7A1F3D"; fi; exec /usr/bin/bash' > /tmp/xterm.log 2>&1 &
 log "clients spawned"
 sleep 10
 log "--- xyevi.log ---"; tail -20 /tmp/xyevi.log 2>/dev/null | kmsgfile
