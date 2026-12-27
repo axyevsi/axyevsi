@@ -220,7 +220,7 @@ fn build_eltorito(staging: &Path, out: &Path) -> Result<bool, String> {
 }
 
 /// Упаковать staging-дерево встроенным Rust-генератором ISO 9660 (+ El Torito).
-fn build_iso_rust(staging: &Path, out_iso: &Path, vol_id: &str, bios: Option<&str>) -> Result<(), String> {
+pub fn build_iso_rust(staging: &Path, out_iso: &Path, vol_id: &str, bios: Option<&str>) -> Result<(), String> {
     println!("--> сканирую staging: {}", staging.display());
     let entries = platform::walk_entries(staging)?;
     println!("    файлов: {}", entries.len());

@@ -57,6 +57,20 @@ enum Cmd {
         #[arg(long)]
         skip_iso: bool,
     },
+    /// Упаковать готовое staging-дерево встроенным Rust-генератором ISO 9660.
+    Pack {
+        /// Каталог staging, содержимое которого станет корнем ISO.
+        staging: PathBuf,
+        /// Путь к результирующему ISO.
+        #[arg(long, default_value = "iso/out/axyevsi.iso")]
+        out: PathBuf,
+        /// Метка тома ISO (ровно до 32 символов, [A-Z0-9_]).
+        #[arg(long, default_value = "AXYEVSI_WINE")]
+        label: String,
+        /// Путь к El Torito BIOS-образу внутри staging (напр. boot/isolinux/isolinux.bin).
+        #[arg(long)]
+        eltorito: Option<String>,
+    },
     /// Показать сведения о формате образа.
     InfoFormat,
 }
@@ -94,6 +108,17 @@ fn main() {
             };
             pipeline::run(&cfg).map(|_| ())
         }
+        Cmd::Pack {
+            staging,
+            out,
+            label,
+            eltorito,
+        } => (|| -> Result<(), String> {
+            if let Some(dir) = out.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            }
+            pipeline::build_iso_rust(&staging, &out, &label, eltorito.as_deref())
+        })(),
         Cmd::InfoFormat => {
             print_format_info();
             Ok(())
