@@ -66,6 +66,24 @@ axyevsi-installer install \
 - `DryRun` фиксирует все 8 шагов;
 - дефолтный `SystemConfig` корректен.
 
+## Покрытие пакетов (проверено)
+
+Установщик ставит систему из нашего репозитория через `axy`. Минимальный
+проверенный набор — **14 пакетов** (см. `docs/proof/verification.md`):
+`linux-libc-headers, glibc, zlib, ncurses, bash, coreutils, readline, sqlite,
+util-linux, kmod, systemd, xyevi, xyevi-shell, axyevsi-artwork`.
+
+Эти пакеты собираются нашими рецептами, ставятся нашим `axy` и дают **загружаемую
+систему** на своём ядре `7.3.11-axyevsi` (bash, mount, modprobe, sqlite3,
+systemd — проверено на живой загрузке).
+
+> **Известный разрыв:** каталог DE в `installer/src/desktops.rs` пока ссылается
+> на пакеты X-стека (`xorg-server`, `xorg-xinit`, `makedepend`), которых в
+> репозитории ещё нет. Полный графический X-стек (~15 X-библиотек) — следующий
+> milestone; сейчас в репозитории есть лёгкий Rust-DE (xyevi + xyevi-shell +
+> artwork). Установка `--de xyevi` на минимальном наборе проходит, но рисует WM
+> только после добавления X-стека.
+
 ## Файлы
 
 - `installer/src/main.rs` — CLI (tui/desktops/plan/install).
