@@ -1,0 +1,19 @@
+# sqlite — встроенная SQL-база (нужна systemd и многим приложениям)
+name        sqlite
+version     3.46.1
+release     1
+description "SQL database engine"
+arch        x86_64
+license     Public-Domain
+url         https://sqlite.org
+
+depends     glibc>=2.38
+
+source      https://sqlite.org/2024/sqlite-autoconf-3460100.tar.gz
+
+build:
+    CFLAGS="-O2" ./configure --prefix=/usr --disable-static
+    make -j"$(nproc)"
+
+install:
+    make DESTDIR="$STAGE/payload" install

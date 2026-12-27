@@ -11,7 +11,7 @@ depends     glibc>=2.38, ncurses
 source      https://ftp.gnu.org/gnu/bash/bash-5.2.37.tar.gz
 
 build:
-    ./configure --prefix=/usr --without-bash-malloc
+    CFLAGS="-O2 -std=gnu17" ./configure --prefix=/usr --without-bash-malloc
     make -j"$(nproc)"
 
 install:

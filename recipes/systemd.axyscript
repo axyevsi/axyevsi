@@ -6,20 +6,13 @@ description "System and service manager"
 arch        x86_64
 license     LGPL-2.1-or-later
 url         https://systemd.io
-depends     glibc>=2.38, util-linux, kmod
+
+depends     glibc>=2.38, util-linux, kmod, sqlite
 
 source      https://github.com/systemd/systemd/archive/refs/tags/v256.tar.gz
 
 build:
-    meson setup build --prefix=/usr \
-        -Drootprefix=/usr \
-        -Dsysvinit-path=/etc/rc.d \
-        -Ddefault-dnssec=no \
-        -Dfirstboot=false \
-        -Dinstall-tests=false \
-        -Dldconfig=false \
-        -Dsysusers=false \
-        -Dbpf-framework=disabled
+    meson setup build --prefix=/usr -Drootprefix=/usr -Ddefault-dnssec=no -Dfirstboot=false -Dinstall-tests=false -Dldconfig=false -Dsysusers=false -Dbpf-framework=disabled -Dman=false -Dhtml=false -Dutmp=false
     ninja -C build
 
 install:

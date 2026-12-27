@@ -1,0 +1,24 @@
+# axyevsi-artwork — фирменное оформление: палитра, логотип, ASCII-баннер
+name        axyevsi-artwork
+version     0.1.0
+release     1
+description "axyevsi branding: palette, logos, ASCII banner"
+arch        x86_64
+license     GPL-3.0-or-later
+url         https://axyevsi.org
+
+depends     glibc>=2.38
+
+# Отдельные файлы (а не каталог): build-движок не должен «спускаться» в подкаталог.
+source      local:../branding/palette.json
+source      local:../branding/axyevsi-ascii.txt
+source      local:../branding/axyevsi-logo-ansi.txt
+source      local:../branding/axyevsi.svg
+source      local:../branding/axyevsi_logo.png
+
+install:
+    install -Dm644 "$SRCDIR/palette.json"          "$STAGE/payload/usr/share/axyevsi/palette.json"
+    install -Dm644 "$SRCDIR/axyevsi-ascii.txt"     "$STAGE/payload/usr/share/axyevsi/ascii/banner.txt"
+    install -Dm644 "$SRCDIR/axyevsi-logo-ansi.txt" "$STAGE/payload/usr/share/axyevsi/ascii/logo-ansi.txt"
+    install -Dm644 "$SRCDIR/axyevsi.svg"           "$STAGE/payload/usr/share/axyevsi/logo.svg"
+    install -Dm644 "$SRCDIR/axyevsi_logo.png"      "$STAGE/payload/usr/share/axyevsi/logo.png"

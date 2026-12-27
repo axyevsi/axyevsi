@@ -1,0 +1,19 @@
+# xyevi-shell — панель и графические настройки (Slint)
+name        xyevi-shell
+version     0.1.0
+release     1
+description "xyevi-shell — panel and settings for axyevsi (Slint)"
+arch        x86_64
+license     GPL-3.0-or-later
+url         https://axyevsi.org
+
+makedepends rust>=1.75
+depends     glibc>=2.38
+
+source      local:crate
+
+build:
+    cargo build --release -p xyevi-shell
+
+install:
+    install -Dm755 target/release/xyevi-shell "$STAGE/payload/usr/bin/xyevi-shell"

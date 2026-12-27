@@ -1,0 +1,22 @@
+# readline — библиотека редактирования строки (нужна bash, sqlite, ...)
+name        readline
+version     8.2
+release     1
+description "GNU readline library"
+arch        x86_64
+license     GPL-3.0-or-later
+url         https://tiswww.case.edu/php/chet/readline/rltop.html
+
+depends     glibc>=2.38, ncurses
+
+source      https://ftp.gnu.org/gnu/readline/readline-8.2.tar.gz
+
+build:
+    # Известные мелкие проблемы установки в 8.2 без патчей:
+    sed -i '/MV.*old/d' Makefile.in
+    sed -i '/{OLDSUFF}/c:' support/shlib-install
+    ./configure --prefix=/usr --disable-static --with-curses
+    make SHLIB_LIBS="-lncursesw" -j"$(nproc)"
+
+install:
+    make DESTDIR="$STAGE/payload" SHLIB_LIBS="-lncursesw" install

@@ -8,16 +8,10 @@ license     MIT
 url         https://invisible-island.net/ncurses/
 provides    libncursesw.so=6
 
-source      https://invisible-island.net/ncurses/archive/ncurses-6.5.tar.gz
+source      https://invisible-island.net/archives/ncurses/ncurses-6.5.tar.gz
 
 build:
-    ./configure --prefix=/usr \
-        --with-shared \
-        --without-debug \
-        --without-normal \
-        --enable-widec \
-        --enable-pc-files \
-        --with-pkg-config-libdir=/usr/lib/pkgconfig
+    ./configure --prefix=/usr --with-shared --without-debug --without-normal --without-cxx --without-cxx-binding --without-ada --enable-widec --enable-pc-files --with-pkg-config-libdir=/usr/lib/pkgconfig
     make -j"$(nproc)"
 
 install:

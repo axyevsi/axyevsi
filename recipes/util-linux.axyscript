@@ -1,0 +1,24 @@
+# util-linux — базовые системные утилиты (mount, fdisk, blkid, lsblk, ...)
+name        util-linux
+version     2.40.2
+release     1
+description "Miscellaneous system utilities"
+arch        x86_64
+license     GPL-2.0-or-later
+url         https://www.kernel.org/pub/linux/utils/util-linux/
+
+depends     glibc>=2.38, ncurses, zlib
+
+source      https://mirrors.edge.kernel.org/pub/linux/utils/util-linux/v2.40/util-linux-2.40.2.tar.xz
+
+build:
+    ./configure --prefix=/usr \
+        --disable-static \
+        --without-python \
+        --disable-liblastlog2 \
+        --disable-makeinstall-chown \
+        --disable-makeinstall-setuid
+    make -j"$(nproc)"
+
+install:
+    make DESTDIR="$STAGE/payload" install

@@ -11,7 +11,7 @@ depends     glibc>=2.38, ncurses
 source      https://ftp.gnu.org/gnu/coreutils/coreutils-9.5.tar.xz
 
 build:
-    ./configure --prefix=/usr --enable-no-install-program=kill,uptime
+    FORCE_UNSAFE_CONFIGURE=1 ./configure --prefix=/usr --enable-no-install-program=kill,uptime
     make -j"$(nproc)"
 
 install:
