@@ -12,7 +12,8 @@ depends     glibc>=2.38, util-linux, kmod, sqlite
 source      https://github.com/systemd/systemd/archive/refs/tags/v256.tar.gz
 
 build:
-    meson setup build --prefix=/usr -Drootprefix=/usr -Ddefault-dnssec=no -Dfirstboot=false -Dinstall-tests=false -Dldconfig=false -Dsysusers=false -Dbpf-framework=disabled -Dman=false -Dhtml=false -Dutmp=false
+    rm -rf build
+    meson setup build --prefix=/usr -Drootprefix=/usr -Ddefault-dnssec=no -Dfirstboot=false -Dinstall-tests=false -Dldconfig=false -Dsysusers=false -Dbpf-framework=disabled -Dman=false -Dhtml=false -Dutmp=false -Dwerror=false -Dc_args=-Wno-override-init -Dopenssl=disabled
     ninja -C build
 
 install:

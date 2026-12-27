@@ -12,8 +12,8 @@ depends     glibc>=2.38, zlib
 source      https://mirrors.edge.kernel.org/pub/linux/utils/kernel/kmod/kmod-33.tar.xz
 
 build:
-    meson setup build --prefix=/usr --sysconfdir=/etc -Dbuild-manpages=false -Dbuild-tests=false
-    ninja -C build
+    ./configure --prefix=/usr --sysconfdir=/etc --disable-static --without-xz --without-zstd --disable-manpages
+    make -j"$(nproc)"
 
 install:
-    DESTDIR="$STAGE/payload" ninja -C build install
+    make DESTDIR="$STAGE/payload" install

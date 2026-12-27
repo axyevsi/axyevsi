@@ -18,6 +18,7 @@ build:
         --disable-liblastlog2 \
         --disable-makeinstall-chown \
         --disable-makeinstall-setuid
+    find . -name '*.c' -exec sed -i 's/(struct pollfd){.fd = fd,}/(struct pollfd){.fd = fd}/g' {} +
     make -j"$(nproc)"
 
 install:
