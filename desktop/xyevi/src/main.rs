@@ -253,7 +253,7 @@ impl Wm {
             self.conn.flush()?;
             return Ok(());
         }
-        if title == "xyevi-launcher" || title == "xyevi-info" {
+        if title == "xyevi-launcher" || title == "xyevi-info" || title == "xyevi-sidebar" {
             let _ = self.conn.change_window_attributes(
                 win,
                 &ChangeWindowAttributesAux::new().event_mask(
@@ -264,6 +264,8 @@ impl Wm {
             let (w, h) = (g.width.max(160) as i32, g.height.max(100) as i32);
             let (x, y) = if title == "xyevi-launcher" {
                 (((sw - w) / 2 - 70).max(12), ((sh - h) / 2 - 46).max(48))
+            } else if title == "xyevi-sidebar" {
+                ((sw - w - 14).max(8), (self.top_inset + 12).max(8))
             } else {
                 ((sw - w - 28).max(8), (sh - h - 94).max(8))
             };
@@ -331,10 +333,27 @@ impl Wm {
     }
 
     fn on_configure_request(&mut self, e: &ConfigureRequestEvent) -> Result<()> {
+        if self.bottom_dock == Some(e.window) {
+            let (sw, sh) = {
+                let s = &self.conn.setup().roots[self.screen_num];
+                (s.width_in_pixels as i32, s.height_in_pixels as i32)
+            };
+            let w = (e.width as i32).clamp(96, sw - 24);
+            let h = 66i32;
+            let aux = ConfigureWindowAux::new()
+                .x((sw - w) / 2)
+                .y((sh - h - 12).max(0))
+                .width(w as u32)
+                .height(h as u32)
+                .border_width(0)
+                .stack_mode(StackMode::ABOVE);
+            self.conn.configure_window(e.window, &aux)?;
+            self.conn.flush()?;
+            return Ok(());
+        }
         if self.docks.contains(&e.window)
             || self.floats.contains(&e.window)
             || self.backgrounds.contains(&e.window)
-            || self.bottom_dock == Some(e.window)
         {
             return Ok(());
         }
@@ -621,16 +640,14 @@ impl Wm {
         }
         // Плавающие окна шелла и док — всегда поверх тайлов; «О системе» — выше лаунчера.
         let fl = self.floats.clone();
+        let is_t = |w: &Window, t: &str| self.window_title(*w).as_deref() == Some(t);
         let mut order: Vec<Window> = fl
             .iter()
-            .filter(|w| self.window_title(**w).as_deref() != Some("xyevi-info"))
+            .filter(|w| !is_t(w, "xyevi-info") && !is_t(w, "xyevi-sidebar"))
             .cloned()
             .collect();
-        order.extend(
-            fl.iter()
-                .filter(|w| self.window_title(**w).as_deref() == Some("xyevi-info"))
-                .cloned(),
-        );
+        order.extend(fl.iter().filter(|w| is_t(w, "xyevi-info")).cloned());
+        order.extend(fl.iter().filter(|w| is_t(w, "xyevi-sidebar")).cloned());
         for w in order {
             let _ = self.conn.configure_window(
                 w,

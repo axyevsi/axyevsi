@@ -1,5 +1,7 @@
 // Верхняя панель xyevi-shell (Slint): логотип/часы/дата, воркспейсы, индикаторы.
-// С анимациями наведения/переключений; логотип — настоящий axyevsi (PNG).
+// Шрифт Infinix Display, векторные иконки, hover-анимации.
+import "fonts/InfinixDisplay-Regular.ttf";
+import { VIcon } from "icons.slint";
 
 export global Palette {
     out property <color> bg: #240A12;
@@ -17,7 +19,7 @@ export global Palette {
 
 component BarPill inherits Rectangle {
     in property <string> label: "";
-    in property <string> glyph: "";
+    in property <string> icon: "";
     in property <bool> active: false;
     callback clicked();
     background: root.active
@@ -29,22 +31,21 @@ component BarPill inherits Rectangle {
     animate background { duration: 160ms; easing: ease-out; }
     animate border-color { duration: 160ms; easing: ease-out; }
     HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: root.glyph == "" ? 0px : 5px;
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: root.icon == "" ? 0px : 4px;
         alignment: center;
-        Text {
-            text: root.glyph;
-            color: root.active ? Palette.strong : Palette.logo;
-            font-size: 9px;
-            font-weight: 700;
-            vertical-alignment: center;
+        if root.icon != "" : VIcon {
+            sz: 13px;
+            tint: root.active ? Palette.strong : Palette.logo;
+            d: root.icon;
         }
         Text {
             text: root.label;
             color: root.active ? Palette.strong : Palette.accent-hi;
-            font-size: 10px;
+            font-size: 9px;
             font-weight: 600;
+            letter-spacing: 0.2px;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -55,23 +56,22 @@ component BarPill inherits Rectangle {
 }
 
 component RoundBtn inherits Rectangle {
-    in property <string> glyph: "";
+    in property <string> icon: "";
     callback clicked();
-    width: 28px;
-    height: 28px;
+    width: 27px;
+    height: 27px;
     border-radius: 14px;
     background: rb.has-hover ? Palette.card-hi : Palette.card;
     border-width: 1px;
     border-color: rb.has-hover ? Palette.accent : #451425;
     animate background { duration: 160ms; easing: ease-out; }
     animate border-color { duration: 160ms; easing: ease-out; }
-    Text {
-        text: root.glyph;
-        color: rb.has-hover ? Palette.strong : Palette.accent-hi;
-        font-size: 12px;
-        font-weight: 700;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    VIcon {
+        x: (parent.width - 14px) / 2;
+        y: (parent.height - 14px) / 2;
+        sz: 14px;
+        tint: rb.has-hover ? Palette.strong : Palette.accent-hi;
+        d: root.icon;
     }
     rb := TouchArea {
         clicked => { root.clicked(); }
@@ -82,6 +82,7 @@ export component Panel inherits Window {
     title: "xyevi-shell";
     width: 1280px;
     height: 38px;
+    default-font-family: "Infinix Display";
     background: @linear-gradient(90deg, #1A050D 0%, #220913 50%, #1A050D 100%);
     in property <image> logo;
 
@@ -101,6 +102,7 @@ export component Panel inherits Window {
     callback workspace-clicked(int);
     callback launcher-clicked();
     callback info-clicked();
+    callback sidebar-clicked();
     callback settings-clicked();
 
     Rectangle {
@@ -120,7 +122,7 @@ export component Panel inherits Window {
 
         // ---------- слева: логотип + часы ----------
         Rectangle {
-            width: 112px;
+            width: 108px;
             height: 28px;
             border-radius: 9px;
             background: cp.has-hover ? Palette.card-hi : Palette.card;
@@ -143,7 +145,7 @@ export component Panel inherits Window {
                     text: root.clock;
                     color: Palette.strong;
                     font-size: 13px;
-                    font-weight: 800;
+                    font-weight: 700;
                     font-family: "DejaVu Sans Mono";
                     vertical-alignment: center;
                 }
@@ -154,9 +156,9 @@ export component Panel inherits Window {
         }
 
         BarPill {
-            width: 108px;
+            width: 112px;
             height: 28px;
-            glyph: "▦";
+            icon: "M 4 6 H 20 V 20 H 4 Z M 4 10 H 20 M 8 3 V 7 M 16 3 V 7";
             label: root.date-text;
             clicked => { root.launcher-clicked(); }
         }
@@ -164,12 +166,12 @@ export component Panel inherits Window {
         // ---------- центр: воркспейсы ----------
         HorizontalLayout {
             horizontal-stretch: 1;
-            spacing: 5px;
+            spacing: 4px;
             alignment: center;
 
             for ws in root.ws-list : Rectangle {
-                width: 26px;
-                height: 26px;
+                width: 25px;
+                height: 25px;
                 border-radius: 13px;
                 background: ws == root.workspace
                     ? @linear-gradient(135deg, #E05676 0%, #7A1F3D 100%)
@@ -184,7 +186,7 @@ export component Panel inherits Window {
                     text: ws;
                     color: ws == root.workspace ? Palette.strong : Palette.accent-hi;
                     font-size: 11px;
-                    font-weight: ws == root.workspace ? 800 : 600;
+                    font-weight: ws == root.workspace ? 700 : 500;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
@@ -195,13 +197,47 @@ export component Panel inherits Window {
         }
 
         // ---------- справа: системные индикаторы ----------
-        BarPill { width: 70px; height: 28px; glyph: ""; label: root.cpu-text; clicked => { root.info-clicked(); } }
-        BarPill { width: 86px; height: 28px; glyph: ""; label: root.mem-text; clicked => { root.info-clicked(); } }
-        BarPill { width: 52px; height: 28px; glyph: "♪"; label: root.volume; }
-        BarPill { width: 88px; height: 28px; glyph: "●"; label: root.net; clicked => { root.info-clicked(); } }
-        BarPill { width: 44px; height: 28px; glyph: ""; label: root.battery; clicked => { root.info-clicked(); } }
+        BarPill {
+            width: 84px; height: 28px;
+            icon: "M 7 7 H 17 V 17 H 7 Z M 10 10 H 14 V 14 H 10 Z M 9 4 V 7 M 12 4 V 7 M 15 4 V 7 M 9 17 V 20 M 12 17 V 20 M 15 17 V 20 M 4 9 H 7 M 4 12 H 7 M 4 15 H 7 M 17 9 H 20 M 17 12 H 20 M 17 15 H 20";
+            label: root.cpu-text;
+            clicked => { root.info-clicked(); }
+        }
+        BarPill {
+            width: 98px; height: 28px;
+            icon: "M 3 8 H 21 V 16 H 3 Z M 6 11 V 13 M 9 11 V 13 M 12 11 V 13 M 15 11 V 17 M 18 11 V 13";
+            label: root.mem-text;
+            clicked => { root.info-clicked(); }
+        }
+        BarPill {
+            width: 50px; height: 28px;
+            icon: "M 4 9 H 8 L 12 5 V 19 L 8 15 H 4 Z M 15.5 9 C 17 10.5 17 13.5 15.5 15";
+            label: root.volume;
+        }
+        BarPill {
+            width: 86px; height: 28px;
+            icon: "M 4 6 H 20 V 18 H 4 Z M 4 10 H 20 M 8 14 H 8.01 M 11 14 H 11.01";
+            label: root.net;
+            clicked => { root.info-clicked(); }
+        }
+        BarPill {
+            width: 44px; height: 28px;
+            icon: "M 3 8 H 17 V 16 H 3 Z M 19 10 V 14 M 5.5 10.5 H 11 V 13.5 H 5.5 Z";
+            label: root.battery;
+            clicked => { root.info-clicked(); }
+        }
 
-        RoundBtn { glyph: "i"; clicked => { root.info-clicked(); } }
-        RoundBtn { glyph: "⚙"; clicked => { root.settings-clicked(); } }
+        RoundBtn {
+            icon: "M 12 3 C 7 3 3 7 3 12 C 3 17 7 21 12 21 C 17 21 21 17 21 12 C 21 7 17 3 12 3 Z M 12 11 V 16 M 12 8 V 8.2";
+            clicked => { root.info-clicked(); }
+        }
+        RoundBtn {
+            icon: "M 4 7 H 20 M 4 12 H 20 M 4 17 H 20";
+            clicked => { root.sidebar-clicked(); }
+        }
+        RoundBtn {
+            icon: "M 4 6 H 20 M 4 12 H 20 M 4 18 H 20 M 9 3 V 9 M 15 9 V 15 M 7 15 V 21";
+            clicked => { root.settings-clicked(); }
+        }
     }
 }

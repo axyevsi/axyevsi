@@ -22,9 +22,11 @@ fn main() -> Result<()> {
         "settings" | "settings-gui" => run_settings(),
         "launcher" => run_launcher(),
         "dock" => run_dock(),
+        "sidebar" => run_sidebar(),
         "info" => run_info(),
         "wallpaper" => run_wallpaper(),
         "demo" => run_demo(),
+        "demo2" => run_demo2(),
         _ => run_panel(),
     }
 }
@@ -106,6 +108,7 @@ struct AppDef {
     title: String,
     subtitle: String,
     glyph: String,
+    icon: String,
     color: (u8, u8, u8),
 }
 
@@ -115,7 +118,8 @@ fn builtin_apps() -> Vec<AppDef> {
             id: "fastfetch".into(),
             title: "Fastfetch".into(),
             subtitle: "Системная информация в терминале".into(),
-            glyph: "◈".into(),
+            glyph: "F".into(),
+            icon: "M 12 3 L 14.5 9.5 L 21 12 L 14.5 14.5 L 12 21 L 9.5 14.5 L 3 12 L 9.5 9.5 Z".into(),
             color: (208, 77, 109),
         },
         AppDef {
@@ -123,13 +127,15 @@ fn builtin_apps() -> Vec<AppDef> {
             title: "XTerm".into(),
             subtitle: "Терминал".into(),
             glyph: ">_".into(),
+            icon: "M 4 17 L 10 11 L 4 5 M 12 19 L 20 19".into(),
             color: (168, 61, 90),
         },
         AppDef {
             id: "settings".into(),
             title: "Настройки xyevi".into(),
             subtitle: "Оформление и поведение WM".into(),
-            glyph: "⚙".into(),
+            glyph: "S".into(),
+            icon: "M 4 6 H 20 M 4 12 H 20 M 4 18 H 20 M 9 3 V 9 M 15 9 V 15 M 7 15 V 21".into(),
             color: (122, 31, 61),
         },
         AppDef {
@@ -137,13 +143,15 @@ fn builtin_apps() -> Vec<AppDef> {
             title: "О системе".into(),
             subtitle: "Сводка axyevsi".into(),
             glyph: "i".into(),
+            icon: "M 12 3 C 7 3 3 7 3 12 C 3 17 7 21 12 21 C 17 21 21 17 21 12 C 21 7 17 3 12 3 Z M 12 11 V 16 M 12 8 V 8.2".into(),
             color: (217, 138, 155),
         },
         AppDef {
             id: "reload".into(),
             title: "Перечитать конфиг WM".into(),
             subtitle: "xyevi reload".into(),
-            glyph: "↻".into(),
+            glyph: "R".into(),
+            icon: "M 20 12 C 20 16.4 16.4 20 12 20 C 7.6 20 4 16.4 4 12 C 4 7.6 7.6 4 12 4 C 14.8 4 17.3 5.4 18.8 7.6 M 19 3 V 8 H 14".into(),
             color: (74, 16, 32),
         },
     ];
@@ -192,6 +200,7 @@ fn builtin_apps() -> Vec<AppDef> {
                     title: name,
                     subtitle: "Приложение".into(),
                     glyph,
+                    icon: "M 4 5 H 20 V 19 H 4 Z M 4 9 H 20".into(),
                     color: (168, 61, 90),
                 });
             }
@@ -214,6 +223,7 @@ fn filter_apps(all: &[AppDef], query: &str) -> Vec<AppItem> {
             title: a.title.clone().into(),
             subtitle: a.subtitle.clone().into(),
             glyph: a.glyph.clone().into(),
+            icon: a.icon.clone().into(),
             accent: slint::Color::from_rgb_u8(a.color.0, a.color.1, a.color.2),
             selected: i == 0,
         })
@@ -324,6 +334,7 @@ fn run_panel() -> Result<()> {
     // Лаунчер и «О системе» — отдельные процессы-окна (как rofi / панель).
     ui.on_launcher_clicked(|| spawn_self("launcher"));
     ui.on_info_clicked(|| spawn_self("info"));
+    ui.on_sidebar_clicked(|| spawn_self("sidebar"));
     // Настройки.
     ui.on_settings_clicked(|| spawn_self("settings"));
 
@@ -358,6 +369,106 @@ fn run_demo() -> Result<()> {
         spawn_self("info");
     });
     run_panel()
+}
+
+/// Демо-режим 2: панель + выезжающий правый «Центр управления».
+fn run_demo2() -> Result<()> {
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(1400));
+        spawn_self("sidebar");
+    });
+    run_panel()
+}
+
+fn run_sidebar() -> Result<()> {
+    let ui = Sidebar::new()?;
+    ui.set_logo(load_logo());
+    refresh_sidebar(&ui);
+
+    ui.on_dismiss(|| {
+        let _ = slint::quit_event_loop();
+    });
+    ui.on_action(|a| {
+        let s = a.to_string();
+        match s.as_str() {
+            "launcher" => spawn_self("launcher"),
+            "info" => spawn_self("info"),
+            "settings" => spawn_self("settings"),
+            "term" => launch_app("term"),
+            "reload" => {
+                let _ = ipc("reload");
+            }
+            _ => {}
+        }
+    });
+
+    let weak = ui.as_weak();
+    let timer = slint::Timer::default();
+    timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(1000),
+        move || {
+            if let Some(ui) = weak.upgrade() {
+                refresh_sidebar(&ui);
+            }
+        },
+    );
+
+    let _ = ui.show();
+    {
+        let w = ui.as_weak();
+        let t = slint::Timer::default();
+        t.start(slint::TimerMode::SingleShot, Duration::from_millis(40), move || {
+            if let Some(ui) = w.upgrade() {
+                ui.set_anim(1.0);
+            }
+        });
+        std::mem::forget(t);
+    }
+    ui.run()?;
+    Ok(())
+}
+
+fn refresh_sidebar(ui: &Sidebar) {
+    use slint::SharedString;
+    ui.set_clock(SharedString::from(sysinfo::clock()));
+    ui.set_date_text(SharedString::from(sysinfo::date_short()));
+    ui.set_calendar_text(SharedString::from(sysinfo::calendar()));
+    ui.set_host_text(SharedString::from(format!(
+        "{}@{}",
+        sysinfo::user(),
+        sysinfo::hostname()
+    )));
+    ui.set_uptime_text(SharedString::from(sysinfo::uptime()));
+    ui.set_kernel_text(SharedString::from(sysinfo::kernel()));
+    ui.set_cpu_text(SharedString::from(format!("CPU {}%", sysinfo::cpu_percent())));
+    let (iface, online) = sysinfo::network();
+    ui.set_net(SharedString::from(if online { iface } else { "offline".into() }));
+    let (vol, muted) = sysinfo::volume();
+    ui.set_volume(SharedString::from(if muted || vol == 0 {
+        "—".to_string()
+    } else {
+        format!("{vol}%")
+    }));
+    if let Some(b) = sysinfo::battery() {
+        ui.set_battery(SharedString::from(format!("{b}%")));
+    } else {
+        ui.set_battery(SharedString::from("AC"));
+    }
+    let (mu, mt) = sysinfo::mem();
+    ui.set_mem_text(SharedString::from(format!("{mu} / {mt} МБ")));
+    ui.set_mem_frac(if mt > 0 { mu as f32 / mt as f32 } else { 0.0 });
+    ui.set_mem_pct_text(SharedString::from(format!(
+        "{}%",
+        if mt > 0 { (mu as f32 * 100.0 / mt as f32).round() as u32 } else { 0 }
+    )));
+    let (du, dt) = sysinfo::disk();
+    ui.set_disk_text(SharedString::from(format!("{du} / {dt} МБ")));
+    ui.set_disk_frac(if dt > 0 { du as f32 / dt as f32 } else { 0.0 });
+    ui.set_disk_pct_text(SharedString::from(format!(
+        "{}%",
+        if dt > 0 { (du as f32 * 100.0 / dt as f32).round() as u32 } else { 0 }
+    )));
 }
 
 fn run_launcher() -> Result<()> {
@@ -493,17 +604,17 @@ fn run_dock() -> Result<()> {
 fn app_visual(title: &str) -> (&'static str, (u8, u8, u8)) {
     let t = title.to_lowercase();
     if t.contains("xterm") || t.contains("fastfetch") || t.contains("терминал") || t.contains("bash") {
-        (">_", (168, 61, 90))
+        ("M 4 17 L 10 11 L 4 5 M 12 19 L 20 19", (168, 61, 90))
     } else if t.contains("настрой") || t.contains("settings") {
-        ("⚙", (122, 31, 61))
+        ("M 4 6 H 20 M 4 12 H 20 M 4 18 H 20 M 9 3 V 9 M 15 9 V 15 M 7 15 V 21", (122, 31, 61))
     } else if t.contains("лаунчер") || t.contains("launcher") || t.contains("приложен") {
-        ("⌕", (208, 77, 109))
+        ("M 11 4 C 6.58 4 3 7.58 3 12 C 3 16.42 6.58 20 11 20 C 15.42 20 19 16.42 19 12 C 19 7.58 15.42 4 11 4 Z M 16.5 16.5 L 21 21", (208, 77, 109))
     } else if t.contains("систем") || t.contains("info") {
-        ("i", (217, 138, 155))
+        ("M 12 3 C 7 3 3 7 3 12 C 3 17 7 21 12 21 C 17 21 21 17 21 12 C 21 7 17 3 12 3 Z M 12 11 V 16 M 12 8 V 8.2", (217, 138, 155))
     } else if t.contains("xyevi") || t.contains("shell") {
-        ("◈", (208, 77, 109))
+        ("M 12 3 L 14.5 9.5 L 21 12 L 14.5 14.5 L 12 21 L 9.5 14.5 L 3 12 L 9.5 9.5 Z", (208, 77, 109))
     } else {
-        ("•", (168, 61, 90))
+        ("M 4 5 H 20 V 19 H 4 Z M 4 9 H 20", (168, 61, 90))
     }
 }
 
@@ -518,16 +629,21 @@ fn refresh_dock(ui: &Dock) {
         .iter()
         .enumerate()
         .map(|(i, t)| {
-            let (glyph, col) = app_visual(t);
+            let (icon, col) = app_visual(t);
             DockItem {
                 index: i as i32,
                 title: t.clone().into(),
-                glyph: glyph.into(),
+                glyph: "".into(),
+                icon: icon.into(),
                 accent: slint::Color::from_rgb_u8(col.0, col.1, col.2),
                 focused: focused.as_deref() == Some(t.as_str()),
             }
         })
         .collect();
+    // Компактный док: ширина подстраивается под число запущенных приложений.
+    let w = 101.0 + 56.0 * items.len() as f32;
+    ui.window()
+        .set_size(slint::LogicalSize::new(w, 66.0));
     ui.set_items(slint::ModelRc::from(std::rc::Rc::new(
         slint::VecModel::from(items),
     )));

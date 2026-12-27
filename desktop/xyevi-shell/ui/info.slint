@@ -1,10 +1,12 @@
 ﻿// Оверлей «О системе» (в духе fastfetch-панели на референсе), с анимацией.
+import "fonts/InfinixDisplay-Regular.ttf";
 import { Palette } from "panel.slint";
 
 export component Info inherits Window {
     title: "xyevi-info";
     width: 560px;
     height: 236px;
+    default-font-family: "Infinix Display";
     background: #12040A;
 
     in property <image> logo;

@@ -1,19 +1,23 @@
 // Нижний мини-док xyevi-shell: запущенные приложения + разделитель +
 // кнопка «Все приложения» (открывает меню установленных приложений).
+import "fonts/InfinixDisplay-Regular.ttf";
 import { Palette } from "panel.slint";
+import { VIcon, FIcon } from "icons.slint";
 
 export struct DockItem {
     index: int,
     title: string,
     glyph: string,
+    icon: string,
     accent: color,
     focused: bool,
 }
 
 export component Dock inherits Window {
     title: "xyevi-dock";
-    width: 460px;
+    width: 170px;
     height: 66px;
+    default-font-family: "Infinix Display";
     background: #11030A;
 
     in-out property <float> anim: 0.0;
@@ -50,9 +54,9 @@ export component Dock inherits Window {
             alignment: center;
 
             for item in root.items : Rectangle {
-                width: 46px;
-                height: 46px;
-                border-radius: 14px;
+                width: di.has-hover ? 54px : 46px;
+                height: di.has-hover ? 54px : 46px;
+                border-radius: di.has-hover ? 16px : 14px;
                 background: item.focused
                     ? @linear-gradient(135deg, #D04D6D 0%, #7A1F3D 100%)
                     : (di.has-hover ? Palette.card-hi : #2B0C16);
@@ -60,16 +64,26 @@ export component Dock inherits Window {
                 border-color: item.focused
                     ? Palette.strong
                     : (di.has-hover ? Palette.accent : #451425);
+                animate width { duration: 140ms; easing: ease-out; }
+                animate height { duration: 140ms; easing: ease-out; }
+                animate border-radius { duration: 140ms; easing: ease-out; }
                 animate background { duration: 160ms; easing: ease-out; }
                 animate border-color { duration: 160ms; easing: ease-out; }
 
-                Text {
+                if item.icon == "" : Text {
                     text: item.glyph;
                     color: Palette.strong;
                     font-size: 15px;
-                    font-weight: 800;
+                    font-weight: 700;
                     horizontal-alignment: center;
                     vertical-alignment: center;
+                }
+                if item.icon != "" : VIcon {
+                    x: (parent.width - 22px) / 2;
+                    y: (parent.height - 22px) / 2 - 1px;
+                    sz: 22px;
+                    tint: Palette.strong;
+                    d: item.icon;
                 }
 
                 // индикатор запущенного приложения
@@ -95,22 +109,28 @@ export component Dock inherits Window {
             }
 
             Rectangle {
-                width: 46px;
-                height: 46px;
-                border-radius: 14px;
+                width: ab.has-hover ? 54px : 46px;
+                height: ab.has-hover ? 54px : 46px;
+                border-radius: ab.has-hover ? 16px : 14px;
                 background: ab.has-hover
                     ? @linear-gradient(135deg, #E05676 0%, #A83D5A 100%)
                     : @linear-gradient(135deg, #A83D5A 0%, #7A1F3D 100%);
                 border-width: 1px;
                 border-color: ab.has-hover ? Palette.strong : Palette.logo;
+                animate width { duration: 140ms; easing: ease-out; }
+                animate height { duration: 140ms; easing: ease-out; }
+                animate border-radius { duration: 140ms; easing: ease-out; }
                 animate background { duration: 160ms; easing: ease-out; }
                 animate border-color { duration: 160ms; easing: ease-out; }
 
-                // иконка «сетка приложений» (2×2)
-                Rectangle { x: parent.width / 2 - 9px; y: parent.height / 2 - 9px; width: 8px; height: 8px; border-radius: 3px; background: Palette.strong; }
-                Rectangle { x: parent.width / 2 + 1px; y: parent.height / 2 - 9px; width: 8px; height: 8px; border-radius: 3px; background: Palette.strong; }
-                Rectangle { x: parent.width / 2 - 9px; y: parent.height / 2 + 1px; width: 8px; height: 8px; border-radius: 3px; background: Palette.strong; }
-                Rectangle { x: parent.width / 2 + 1px; y: parent.height / 2 + 1px; width: 8px; height: 8px; border-radius: 3px; background: Palette.strong; }
+                // иконка «сетка приложений» (2×2, вектор)
+                FIcon {
+                    x: (parent.width - 20px) / 2;
+                    y: (parent.height - 20px) / 2;
+                    sz: 20px;
+                    tint: Palette.strong;
+                    d: "M 3 3 H 10 V 10 H 3 Z M 14 3 H 21 V 10 H 14 Z M 3 14 H 10 V 21 H 3 Z M 14 14 H 21 V 21 H 14 Z";
+                }
 
                 ab := TouchArea {
                     clicked => { root.all-apps-clicked(); }

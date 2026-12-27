@@ -1,0 +1,305 @@
+// Правая панель «Центр управления» xyevi-shell: быстрые плитки, календарь,
+// RAM/диск, действия и сводка системы. Выезжает справа с анимацией.
+import "fonts/InfinixDisplay-Regular.ttf";
+import { Palette } from "panel.slint";
+import { VIcon } from "icons.slint";
+
+component IconBtn inherits Rectangle {
+    in property <string> icon: "";
+    callback clicked();
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    background: ib.has-hover ? Palette.surface : Palette.card-hi;
+    border-width: 1px;
+    border-color: ib.has-hover ? Palette.accent : #451425;
+    animate background { duration: 150ms; easing: ease-out; }
+    VIcon {
+        x: (parent.width - 14px) / 2;
+        y: (parent.height - 14px) / 2;
+        sz: 14px;
+        tint: ib.has-hover ? Palette.strong : Palette.accent-hi;
+        d: root.icon;
+    }
+    ib := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Tile inherits Rectangle {
+    in property <string> icon: "";
+    in property <string> label: "";
+    callback clicked();
+    width: 74px;
+    height: 60px;
+    border-radius: 14px;
+    background: tl.has-hover ? Palette.card-hi : #30101C;
+    border-width: 1px;
+    border-color: tl.has-hover ? Palette.accent : #451425;
+    animate background { duration: 150ms; easing: ease-out; }
+    animate border-color { duration: 150ms; easing: ease-out; }
+    VerticalLayout {
+        alignment: center;
+        spacing: 4px;
+        Rectangle {
+            width: 18px;
+            height: 18px;
+            background: #00000000;
+            VIcon {
+                x: 0; y: 0;
+                sz: 18px;
+                tint: Palette.accent-hi;
+                d: root.icon;
+            }
+        }
+        Text {
+            text: root.label;
+            color: Palette.strong;
+            font-size: 9px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+    tl := TouchArea { clicked => { root.clicked(); } }
+}
+
+component ActionBtn inherits Rectangle {
+    in property <string> label: "";
+    callback clicked();
+    height: 34px;
+    border-radius: 10px;
+    background: ab.has-hover ? Palette.surface : Palette.card-hi;
+    border-width: 1px;
+    border-color: ab.has-hover ? Palette.accent : #451425;
+    animate background { duration: 150ms; easing: ease-out; }
+    Text {
+        text: root.label;
+        color: ab.has-hover ? Palette.strong : Palette.accent-hi;
+        font-size: 11px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ab := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Row inherits HorizontalLayout {
+    in property <string> key: "";
+    in property <string> value: "";
+    spacing: 8px;
+    Text { text: root.key; color: Palette.fg; font-size: 10px; horizontal-stretch: 1; vertical-alignment: center; }
+    Text { text: root.value; color: Palette.strong; font-size: 10px; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
+}
+
+export component Sidebar inherits Window {
+    title: "xyevi-sidebar";
+    width: 360px;
+    height: 648px;
+    default-font-family: "Infinix Display";
+    background: #11030A;
+
+    in property <image> logo;
+    in-out property <float> anim: 0.0;
+    in property <string> clock: "--:--";
+    in property <string> date-text: "";
+    in property <string> calendar-text: "";
+    in property <string> host-text: "";
+    in property <string> uptime-text: "";
+    in property <string> kernel-text: "";
+    in property <string> net: "offline";
+    in property <string> volume: "—";
+    in property <string> battery: "AC";
+    in property <string> cpu-text: "CPU 0%";
+    in property <string> mem-text: "";
+    in property <string> mem-pct-text: "0%";
+    in property <float> mem-frac: 0.0;
+    in property <string> disk-text: "";
+    in property <string> disk-pct-text: "0%";
+    in property <float> disk-frac: 0.0;
+
+    callback dismiss();
+    callback action(string);
+
+    Rectangle {
+        x: 4px + (1.0 - root.anim) * 46px;
+        y: 4px;
+        width: parent.width - 8px;
+        height: parent.height - 8px;
+        background: @linear-gradient(165deg, #2C0C17 0%, #1B0610 58%, #13040B 100%);
+        border-radius: 20px;
+        border-width: 1px;
+        border-color: #4A1020;
+        clip: true;
+        animate x { duration: 260ms; easing: ease-out; }
+
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+
+            // ---------- шапка ----------
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: center;
+                Image { width: 40px; height: 40px; source: root.logo; image-fit: contain; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 1px;
+                    Text { text: "axyevsi"; color: Palette.strong; font-size: 17px; font-weight: 800; horizontal-alignment: left; }
+                    Text { text: root.host-text + " · " + root.uptime-text; color: Palette.accent-hi; font-size: 10px; horizontal-alignment: left; overflow: elide; }
+                }
+                IconBtn { icon: "M 4 6 H 20 M 4 12 H 20 M 4 18 H 20 M 9 3 V 9 M 15 9 V 15 M 7 15 V 21"; clicked => { root.action("settings"); } }
+                IconBtn { icon: "M 6 6 L 18 18 M 18 6 L 6 18"; clicked => { root.dismiss(); } }
+            }
+
+            // ---------- быстрые плитки ----------
+            HorizontalLayout {
+                spacing: 7px;
+                alignment: center;
+                Tile { icon: "M 4 6 H 20 V 18 H 4 Z M 4 10 H 20 M 8 14 H 8.01 M 11 14 H 11.01"; label: root.net; }
+                Tile { icon: "M 4 9 H 8 L 12 5 V 19 L 8 15 H 4 Z M 15.5 9 C 17 10.5 17 13.5 15.5 15"; label: root.volume; }
+                Tile { icon: "M 4 17 L 10 11 L 4 5 M 12 19 L 20 19"; label: "Терминал"; clicked => { root.action("term"); } }
+                Tile { icon: "M 11 4 C 6.58 4 3 7.58 3 12 C 3 16.42 6.58 20 11 20 C 15.42 20 19 16.42 19 12 C 19 7.58 15.42 4 11 4 Z M 16.5 16.5 L 21 21"; label: "Лаунчер"; clicked => { root.action("launcher"); } }
+            }
+
+            // ---------- часы + календарь ----------
+            Rectangle {
+                height: 136px;
+                border-radius: 16px;
+                background: Palette.card;
+                border-width: 1px;
+                border-color: #451425;
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: 10px;
+                    alignment: center;
+                    VerticalLayout {
+                        width: 112px;
+                        alignment: center;
+                        spacing: 2px;
+                        Text {
+                            text: root.clock;
+                            color: Palette.strong;
+                            font-size: 32px;
+                            font-weight: 800;
+                            font-family: "DejaVu Sans Mono";
+                            horizontal-alignment: left;
+                        }
+                        Text {
+                            text: root.date-text;
+                            color: Palette.accent-hi;
+                            font-size: 10px;
+                            horizontal-alignment: left;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: root.cpu-text;
+                            color: Palette.fg;
+                            font-size: 9px;
+                            horizontal-alignment: left;
+                        }
+                    }
+                    Rectangle { width: 1px; height: parent.height - 12px; background: #451425; }
+                    Text {
+                        text: root.calendar-text;
+                        color: Palette.accent-hi;
+                        font-size: 10px;
+                        font-family: "DejaVu Sans Mono";
+                        horizontal-stretch: 1;
+                        horizontal-alignment: left;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            // ---------- RAM / диск ----------
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle {
+                    height: 76px;
+                    horizontal-stretch: 1;
+                    border-radius: 16px;
+                    background: Palette.card;
+                    border-width: 1px;
+                    border-color: #451425;
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 5px;
+                        HorizontalLayout {
+                            Text { text: "ПАМЯТЬ"; color: Palette.accent-hi; font-size: 9px; font-weight: 700; letter-spacing: 1px; horizontal-stretch: 1; }
+                            Text { text: root.mem-pct-text; color: Palette.strong; font-size: 14px; font-weight: 800; font-family: "DejaVu Sans Mono"; }
+                        }
+                        Rectangle {
+                            height: 6px;
+                            border-radius: 3px;
+                            background: Palette.surface;
+                            Rectangle {
+                                width: parent.width * root.mem-frac;
+                                height: 6px;
+                                border-radius: 3px;
+                                background: @linear-gradient(90deg, #A83D5A 0%, #E05676 100%);
+                            }
+                        }
+                        Text { text: root.mem-text; color: Palette.fg; font-size: 9px; }
+                    }
+                }
+                Rectangle {
+                    height: 76px;
+                    horizontal-stretch: 1;
+                    border-radius: 16px;
+                    background: Palette.card;
+                    border-width: 1px;
+                    border-color: #451425;
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 5px;
+                        HorizontalLayout {
+                            Text { text: "ДИСК /"; color: Palette.accent-hi; font-size: 9px; font-weight: 700; letter-spacing: 1px; horizontal-stretch: 1; }
+                            Text { text: root.disk-pct-text; color: Palette.strong; font-size: 14px; font-weight: 800; font-family: "DejaVu Sans Mono"; }
+                        }
+                        Rectangle {
+                            height: 6px;
+                            border-radius: 3px;
+                            background: Palette.surface;
+                            Rectangle {
+                                width: parent.width * root.disk-frac;
+                                height: 6px;
+                                border-radius: 3px;
+                                background: @linear-gradient(90deg, #7A1F3D 0%, #D04D6D 100%);
+                            }
+                        }
+                        Text { text: root.disk-text; color: Palette.fg; font-size: 9px; }
+                    }
+                }
+            }
+
+            // ---------- действия ----------
+            HorizontalLayout {
+                spacing: 8px;
+                ActionBtn { label: "Лаунчер"; horizontal-stretch: 1; clicked => { root.action("launcher"); } }
+                ActionBtn { label: "О системе"; horizontal-stretch: 1; clicked => { root.action("info"); } }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                ActionBtn { label: "Терминал"; horizontal-stretch: 1; clicked => { root.action("term"); } }
+                ActionBtn { label: "Reload WM"; horizontal-stretch: 1; clicked => { root.action("reload"); } }
+            }
+
+            // ---------- сводка ----------
+            Rectangle {
+                border-radius: 16px;
+                background: Palette.card;
+                border-width: 1px;
+                border-color: #451425;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 5px;
+                    Row { key: "Ядро"; value: root.kernel-text; }
+                    Row { key: "Сеть"; value: root.net; }
+                    Row { key: "Батарея"; value: root.battery; }
+                }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+        }
+    }
+}

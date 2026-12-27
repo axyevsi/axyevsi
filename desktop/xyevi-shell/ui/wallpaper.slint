@@ -1,11 +1,13 @@
 // Фон рабочего стола xyevi-wallpaper: «винные» горы, светящиеся пятна
 // (плавно дрейфуют, анимация Slint) и брендинг axyevsi.
+import "fonts/InfinixDisplay-Regular.ttf";
 import { Palette } from "panel.slint";
 
 export component Wallpaper inherits Window {
     title: "xyevi-wallpaper";
     width: 1280px;
     height: 800px;
+    default-font-family: "Infinix Display";
     background: #0D0207;
     in property <image> logo;
 

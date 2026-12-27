@@ -36,7 +36,9 @@ sleep 1
 sleep 1
 /usr/bin/xyevi-shell dock > /tmp/xyevi-dock.log 2>&1 &
 sleep 1
-if grep -q "axy.demo=1" /proc/cmdline 2>/dev/null; then
+if grep -q "axy.demo=2" /proc/cmdline 2>/dev/null; then
+  /usr/bin/xyevi-shell demo2 > /tmp/xyevi-shell.log 2>&1 &
+elif grep -q "axy.demo=1" /proc/cmdline 2>/dev/null; then
   /usr/bin/xyevi-shell demo > /tmp/xyevi-shell.log 2>&1 &
 else
   /usr/bin/xyevi-shell > /tmp/xyevi-shell.log 2>&1 &

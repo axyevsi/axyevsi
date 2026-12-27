@@ -300,6 +300,55 @@ pub fn date_short() -> String {
     format!("{w}, {d} {mo}")
 }
 
+/// Текстовый календарь текущего месяца (Пн..Вс) для сайдбара.
+pub fn calendar() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let days = (secs + tz_offset_h() * 3600).div_euclid(86400);
+    let (y, m, d) = civil_from_days(days);
+    const MONTHS: [&str; 12] = [
+        "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август",
+        "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+    ];
+    let first = days - (d as i64 - 1);
+    let first_wd = (first + 3).rem_euclid(7); // Пн = 0
+    let (ny, nm) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };
+    let next_first = days_from_civil(ny, nm, 1);
+    let ndays = next_first - first;
+    let mut out = format!("{} {}\n", MONTHS.get((m as usize).saturating_sub(1)).copied().unwrap_or(""), y);
+    out.push_str("Пн Вт Ср Чт Пт Сб Вс\n");
+    let mut line = String::new();
+    for _ in 0..first_wd {
+        line.push_str("   ");
+    }
+    for day in 1..=ndays {
+        line.push_str(&format!("{day:>2} "));
+        if (first_wd + day) % 7 == 0 {
+            out.push_str(line.trim_end());
+            out.push('\n');
+            line.clear();
+        }
+    }
+    if !line.trim().is_empty() {
+        out.push_str(line.trim_end());
+        out.push('\n');
+    }
+    out.trim_end().to_string()
+}
+
+fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u64;
+    let mp = if m > 2 { m - 3 } else { m + 9 } as u64;
+    let doy = (153 * mp + 2) / 5 + d as u64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe as i64 - 719468
+}
+
 /// Загрузка CPU в процентах (дельта /proc/stat между вызовами).
 pub fn cpu_percent() -> u32 {
     #[cfg(target_os = "linux")]

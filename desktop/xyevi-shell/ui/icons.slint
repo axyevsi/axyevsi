@@ -1,0 +1,31 @@
+// Векторные иконки xyevi-shell (24×24 viewBox, штрих 2px, скруглённые концы).
+// Не зависят от символов шрифта — одинаково чёткие в любом рендерере.
+
+export component VIcon inherits Path {
+    in property <length> sz: 16px;
+    in property <brush> tint: #D98A9B;
+    in property <string> d: "";
+    width: root.sz;
+    height: root.sz;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: root.d;
+    fill: #00000000;
+    stroke: root.tint;
+    stroke-width: 2px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
+export component FIcon inherits Path {
+    in property <length> sz: 16px;
+    in property <brush> tint: #F2D9E0;
+    in property <string> d: "";
+    width: root.sz;
+    height: root.sz;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: root.d;
+    fill: root.tint;
+    stroke-width: 0px;
+}
