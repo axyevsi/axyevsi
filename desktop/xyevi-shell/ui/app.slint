@@ -1,4 +1,8 @@
-// Точка входа UI: реэкспорт панели и окна настроек для include_modules!().
-import { Panel } from "panel.slint";
+// Точка входа UI: панель, док, лаунчер, «О системе», обои и настройки.
+import { Panel, Palette } from "panel.slint";
+import { Launcher, AppItem } from "launcher.slint";
+import { Info } from "info.slint";
+import { Dock, DockItem } from "dock.slint";
+import { Wallpaper } from "wallpaper.slint";
 import { SettingsWindow, Settings } from "settings.slint";
-export { Panel, SettingsWindow, Settings }
+export { Panel, Palette, Launcher, AppItem, Info, Dock, DockItem, Wallpaper, SettingsWindow, Settings }

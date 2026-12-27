@@ -1,0 +1,89 @@
+﻿// Оверлей «О системе» (в духе fastfetch-панели на референсе), с анимацией.
+import { Palette } from "panel.slint";
+
+export component Info inherits Window {
+    title: "xyevi-info";
+    width: 560px;
+    height: 236px;
+    background: #12040A;
+
+    in property <image> logo;
+    in property <image> logo-wide;
+    in-out property <float> anim: 0.0;
+    in property <string> info-text: "";
+
+    callback dismiss();
+
+    Rectangle {
+        x: 6px;
+        y: 6px + (1.0 - root.anim) * 24px;
+        width: parent.width - 12px;
+        height: parent.height - 12px;
+        background: @linear-gradient(160deg, #240914 0%, #1A0510 60%, #13040B 100%);
+        border-radius: 18px;
+        border-width: 1px;
+        border-color: #4A1020;
+        clip: true;
+        animate y { duration: 240ms; easing: ease-out; }
+
+        HorizontalLayout {
+            padding: 18px;
+            spacing: 18px;
+            alignment: center;
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                Image {
+                    width: 92px;
+                    height: 72px;
+                    source: root.logo-wide;
+                    image-fit: contain;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "axyevsi";
+                    color: Palette.strong;
+                    font-size: 14px;
+                    font-weight: 800;
+                    horizontal-alignment: center;
+                    letter-spacing: 1px;
+                }
+                HorizontalLayout {
+                    spacing: 4px;
+                    alignment: center;
+                    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: #240A12; border-width: 1px; border-color: Palette.surface; }
+                    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: #7A1F3D; }
+                    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: #A83D5A; }
+                    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: #D04D6D; }
+                    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: #D98A9B; }
+                    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: #F2D9E0; }
+                }
+            }
+
+            Rectangle {
+                width: 1px;
+                height: parent.height - 16px;
+                background: #451425;
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+                Text {
+                    text: root.info-text;
+                    color: Palette.accent-hi;
+                    font-size: 11px;
+                    font-family: "DejaVu Sans Mono";
+                    horizontal-alignment: left;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        TouchArea {
+            clicked => { root.dismiss(); }
+        }
+    }
+}

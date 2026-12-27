@@ -1,7 +1,7 @@
 # xyevi — наш оконный менеджер для X11 (тайлинг / холст / прокрутка)
 # Собирается из исходников воркспейса axyevsi (пакет self-hosted-сборки).
 name        xyevi
-version     0.1.0
+version     0.1.1
 release     1
 description "xyevi — X11 window manager for axyevsi (tiling / canvas / scrollable)"
 arch        x86_64

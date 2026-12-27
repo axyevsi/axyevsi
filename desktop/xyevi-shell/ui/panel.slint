@@ -1,101 +1,207 @@
-// Верхняя панель xyevi-shell. Данные приходят из Rust (sysinfo + IPC xyevi).
+// Верхняя панель xyevi-shell (Slint): логотип/часы/дата, воркспейсы, индикаторы.
+// С анимациями наведения/переключений; логотип — настоящий axyevsi (PNG).
+
 export global Palette {
     out property <color> bg: #240A12;
+    out property <color> card: #2B0C16;
+    out property <color> card-hi: #361220;
     out property <color> surface: #4A1020;
     out property <color> primary: #7A1F3D;
     out property <color> accent: #A83D5A;
     out property <color> accent-hi: #D98A9B;
+    out property <color> strong: #F2D9E0;
     out property <color> muted: #4A3A40;
     out property <color> fg: #D98A9B;
+    out property <color> logo: #D04D6D;
 }
 
-component Indicator inherits Text {
-    color: Palette.accent-hi;
-    font-size: 13px;
-    vertical-alignment: center;
+component BarPill inherits Rectangle {
+    in property <string> label: "";
+    in property <string> glyph: "";
+    in property <bool> active: false;
+    callback clicked();
+    background: root.active
+        ? @linear-gradient(135deg, #C9577A 0%, #7A1F3D 100%)
+        : (ta.has-hover ? Palette.card-hi : Palette.card);
+    border-radius: 9px;
+    border-width: 1px;
+    border-color: root.active ? Palette.logo : (ta.has-hover ? Palette.accent : #451425);
+    animate background { duration: 160ms; easing: ease-out; }
+    animate border-color { duration: 160ms; easing: ease-out; }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: root.glyph == "" ? 0px : 5px;
+        alignment: center;
+        Text {
+            text: root.glyph;
+            color: root.active ? Palette.strong : Palette.logo;
+            font-size: 9px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.label;
+            color: root.active ? Palette.strong : Palette.accent-hi;
+            font-size: 10px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component RoundBtn inherits Rectangle {
+    in property <string> glyph: "";
+    callback clicked();
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    background: rb.has-hover ? Palette.card-hi : Palette.card;
+    border-width: 1px;
+    border-color: rb.has-hover ? Palette.accent : #451425;
+    animate background { duration: 160ms; easing: ease-out; }
+    animate border-color { duration: 160ms; easing: ease-out; }
+    Text {
+        text: root.glyph;
+        color: rb.has-hover ? Palette.strong : Palette.accent-hi;
+        font-size: 12px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    rb := TouchArea {
+        clicked => { root.clicked(); }
+    }
 }
 
 export component Panel inherits Window {
-    title: "xyevi-panel";
-    width: 1000px;
-    height: 30px;
-    background: Palette.bg;
+    title: "xyevi-shell";
+    width: 1280px;
+    height: 38px;
+    background: @linear-gradient(90deg, #1A050D 0%, #220913 50%, #1A050D 100%);
+    in property <image> logo;
 
     in property <string> mode: "tiling";
     in property <int> workspace: 1;
     in property <[int]> ws-list: [1, 2, 3, 4, 5, 6, 7, 8, 9];
     in property <string> title-text: "";
     in property <string> clock: "--:--";
-    in property <string> net: "";
-    in property <string> volume: "";
-    in property <string> battery: "";
+    in property <string> date-text: "";
+    in property <string> cpu-text: "CPU 0%";
+    in property <string> mem-text: "RAM 0M";
+    in property <string> volume: "—";
+    in property <string> net: "offline";
+    in property <string> battery: "AC";
     in property <string> lang: "us";
+
+    callback workspace-clicked(int);
+    callback launcher-clicked();
+    callback info-clicked();
+    callback settings-clicked();
+
+    Rectangle {
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: #5A1830;
+    }
 
     HorizontalLayout {
         padding-left: 10px;
         padding-right: 10px;
-        spacing: 12px;
+        padding-top: 5px;
+        padding-bottom: 5px;
+        spacing: 6px;
+        alignment: center;
 
+        // ---------- слева: логотип + часы ----------
         Rectangle {
-            width: 92px;
-            height: 22px;
-            background: Palette.primary;
-            border-radius: 5px;
-            Text {
-                text: "◈ " + root.mode;
-                color: Palette.accent-hi;
-                font-size: 12px;
-                font-weight: 700;
-                horizontal-alignment: center;
-                vertical-alignment: center;
+            width: 112px;
+            height: 28px;
+            border-radius: 9px;
+            background: cp.has-hover ? Palette.card-hi : Palette.card;
+            border-width: 1px;
+            border-color: cp.has-hover ? Palette.accent : #451425;
+            animate background { duration: 160ms; easing: ease-out; }
+            animate border-color { duration: 160ms; easing: ease-out; }
+            HorizontalLayout {
+                padding-left: 4px;
+                padding-right: 8px;
+                spacing: 6px;
+                alignment: center;
+                Image {
+                    width: 22px;
+                    height: 22px;
+                    source: root.logo;
+                    image-fit: contain;
+                }
+                Text {
+                    text: root.clock;
+                    color: Palette.strong;
+                    font-size: 13px;
+                    font-weight: 800;
+                    font-family: "DejaVu Sans Mono";
+                    vertical-alignment: center;
+                }
+            }
+            cp := TouchArea {
+                clicked => { root.launcher-clicked(); }
             }
         }
 
-        // Воркспейсы
+        BarPill {
+            width: 108px;
+            height: 28px;
+            glyph: "▦";
+            label: root.date-text;
+            clicked => { root.launcher-clicked(); }
+        }
+
+        // ---------- центр: воркспейсы ----------
         HorizontalLayout {
-            spacing: 6px;
+            horizontal-stretch: 1;
+            spacing: 5px;
+            alignment: center;
+
             for ws in root.ws-list : Rectangle {
-                width: 20px;
-                height: 20px;
-                border-radius: 10px;
-                background: ws == root.workspace ? Palette.accent : Palette.surface;
-                border-color: ws == root.workspace ? Palette.accent-hi : Palette.muted;
+                width: 26px;
+                height: 26px;
+                border-radius: 13px;
+                background: ws == root.workspace
+                    ? @linear-gradient(135deg, #E05676 0%, #7A1F3D 100%)
+                    : (wp.has-hover ? Palette.card-hi : Palette.card);
                 border-width: 1px;
+                border-color: ws == root.workspace
+                    ? Palette.strong
+                    : (wp.has-hover ? Palette.accent : #451425);
+                animate background { duration: 180ms; easing: ease-out; }
+                animate border-color { duration: 180ms; easing: ease-out; }
                 Text {
                     text: ws;
-                    color: ws == root.workspace ? Palette.bg : Palette.fg;
+                    color: ws == root.workspace ? Palette.strong : Palette.accent-hi;
                     font-size: 11px;
+                    font-weight: ws == root.workspace ? 800 : 600;
                     horizontal-alignment: center;
                     vertical-alignment: center;
+                }
+                wp := TouchArea {
+                    clicked => { root.workspace-clicked(ws); }
                 }
             }
         }
 
-        // Заголовок активного окна
-        Indicator {
-            text: root.title-text;
-            horizontal-stretch: 1;
-            overflow: elide;
-        }
+        // ---------- справа: системные индикаторы ----------
+        BarPill { width: 70px; height: 28px; glyph: ""; label: root.cpu-text; clicked => { root.info-clicked(); } }
+        BarPill { width: 86px; height: 28px; glyph: ""; label: root.mem-text; clicked => { root.info-clicked(); } }
+        BarPill { width: 52px; height: 28px; glyph: "♪"; label: root.volume; }
+        BarPill { width: 88px; height: 28px; glyph: "●"; label: root.net; clicked => { root.info-clicked(); } }
+        BarPill { width: 44px; height: 28px; glyph: ""; label: root.battery; clicked => { root.info-clicked(); } }
 
-        Indicator { text: root.net; }
-        Indicator { text: root.volume; }
-        Indicator { text: root.battery; }
-        Indicator { text: root.lang; }
-
-        Rectangle {
-            width: 46px;
-            height: 22px;
-            background: Palette.surface;
-            border-radius: 5px;
-            Text {
-                text: root.clock;
-                color: Palette.accent-hi;
-                font-size: 13px;
-                font-weight: 600;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-        }
+        RoundBtn { glyph: "i"; clicked => { root.info-clicked(); } }
+        RoundBtn { glyph: "⚙"; clicked => { root.settings-clicked(); } }
     }
 }

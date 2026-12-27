@@ -1,10 +1,11 @@
 #!/bin/bash
 log() { echo "<2>[launch] $*" > /dev/kmsg; }
 kmsgfile() { while IFS= read -r l; do echo "<2>[launch] $l" > /dev/kmsg; done; }
-log "start v10 (modprobe bochs + direct Xorg)"
+log "start v12 (Xorg + wallpaper + panel + launcher/info)"
 export PATH=/usr/bin:/usr/sbin:/bin:/sbin
 export HOME=/root
 export XDG_RUNTIME_DIR=/run/user/0
+export SLINT_BACKEND=winit-software
 mkdir -p "$XDG_RUNTIME_DIR" /tmp/.X11-unix 2>/dev/null
 chmod 1777 /tmp/.X11-unix 2>/dev/null
 rm -f /tmp/.X11-unix/X0 /tmp/.X0-lock
@@ -31,14 +32,23 @@ setxkbmap -query 2>&1 | kmsgfile
 xrdb -merge /etc/X11/Xresources 2>/dev/null || true
 /usr/bin/xyevi > /tmp/xyevi.log 2>&1 &
 sleep 1
-/usr/bin/xyevi-shell > /tmp/xyevi-shell.log 2>&1 &
+/usr/bin/xyevi-shell wallpaper > /tmp/xyevi-wallpaper.log 2>&1 &
 sleep 1
-xterm -fa "DejaVu Sans Mono" -fs 10 -geometry 92x30 -e /usr/bin/bash -c 'L=/usr/share/axyevsi/ascii/logo-ansi.txt; if [ -f "$L" ]; then /usr/bin/fastfetch --logo "$L" --color-keys "#A83D5A" --color-title "#D04D6D" --color-separator "#7A1F3D"; else /usr/bin/fastfetch --color-keys "#A83D5A" --color-title "#D04D6D" --color-separator "#7A1F3D"; fi; exec /usr/bin/bash' > /tmp/xterm.log 2>&1 &
+/usr/bin/xyevi-shell dock > /tmp/xyevi-dock.log 2>&1 &
+sleep 1
+if grep -q "axy.demo=1" /proc/cmdline 2>/dev/null; then
+  /usr/bin/xyevi-shell demo > /tmp/xyevi-shell.log 2>&1 &
+else
+  /usr/bin/xyevi-shell > /tmp/xyevi-shell.log 2>&1 &
+fi
+sleep 1
+xterm -bg '#1B0710' -fg '#F2D9E0' -fa "DejaVu Sans Mono" -fs 10 -geometry 92x30 -e /usr/bin/bash -c 'L=/usr/share/axyevsi/ascii/logo-ansi.txt; if [ -f "$L" ]; then /usr/bin/fastfetch --logo "$L" --color-keys "#A83D5A" --color-title "#D04D6D" --color-separator "#7A1F3D"; else /usr/bin/fastfetch; fi; exec /usr/bin/bash' > /tmp/xterm.log 2>&1 &
 log "clients spawned"
 sleep 10
 log "--- xyevi.log ---"; tail -20 /tmp/xyevi.log 2>/dev/null | kmsgfile
 log "--- xyevi-shell.log ---"; tail -20 /tmp/xyevi-shell.log 2>/dev/null | kmsgfile
-log "--- xterm.log ---"; tail -10 /tmp/xterm.log 2>/dev/null | kmsgfile
+log "--- xyevi-dock.log ---"; tail -10 /tmp/xyevi-dock.log 2>/dev/null | kmsgfile
+log "--- xyevi-wallpaper.log ---"; tail -10 /tmp/xyevi-wallpaper.log 2>/dev/null | kmsgfile
 log "--- xorg key lines ---"; grep -E 'VT|vt|modeset|screen|EE|WW|Fatal|modesetting' /tmp/Xorg.0.log 2>/dev/null | tail -25 | kmsgfile
 wait "$XPID"
 log "xorg exited"

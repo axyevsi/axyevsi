@@ -1,0 +1,20 @@
+// Конфиг xyevi для live-сессии axyevsi.
+mode "tiling"
+
+gaps {
+    inner 8
+    outer 16
+}
+
+border {
+    width 2
+    active "#D98A9B"
+    inactive "#4A3A40"
+}
+
+layout {
+    master_factor 0.60
+    smart_gaps false
+}
+
+workspaces 9

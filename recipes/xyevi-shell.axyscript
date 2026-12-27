@@ -1,6 +1,6 @@
 # xyevi-shell — панель и графические настройки (Slint)
 name        xyevi-shell
-version     0.1.0
+version     0.1.1
 release     1
 description "xyevi-shell — panel and settings for axyevsi (Slint)"
 arch        x86_64

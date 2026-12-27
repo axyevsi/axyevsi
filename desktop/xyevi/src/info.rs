@@ -17,6 +17,7 @@ pub mod cmd {
     pub const WORKSPACE: u32 = 2; // arg: номер
     pub const RELOAD: u32 = 3;
     pub const QUIT: u32 = 4;
+    pub const FOCUS_WINDOW: u32 = 5; // arg: индекс окна в текущем воркспейсе
 }
 
 #[derive(Debug, Clone, Default)]
@@ -26,6 +27,7 @@ pub struct Status {
     pub workspaces: u32,
     pub windows: usize,
     pub focused: Option<String>,
+    pub tasks: Vec<String>,
 }
 
 impl Status {
@@ -38,9 +40,19 @@ impl Status {
             Some(t) => format!("\"{}\"", esc(t)),
             None => "null".to_string(),
         };
+        let tasks: Vec<String> = self
+            .tasks
+            .iter()
+            .map(|t| format!("\"{}\"", esc(t)))
+            .collect();
         format!(
-            "{{\"mode\":\"{}\",\"workspace\":{},\"workspaces\":{},\"windows\":{},\"focused\":{}}}",
-            esc(&self.mode), self.workspace, self.workspaces, self.windows, focused
+            "{{\"mode\":\"{}\",\"workspace\":{},\"workspaces\":{},\"windows\":{},\"focused\":{},\"tasks\":[{}]}}",
+            esc(&self.mode),
+            self.workspace,
+            self.workspaces,
+            self.windows,
+            focused,
+            tasks.join(",")
         )
     }
 }
@@ -73,6 +85,7 @@ pub fn parse_command(line: &str) -> Option<(u32, u32)> {
             Some((cmd::SET_MODE, a))
         }
         "workspace" => Some((cmd::WORKSPACE, it.next()?.parse().ok()?)),
+        "focus" => Some((cmd::FOCUS_WINDOW, it.next()?.parse().ok()?)),
         "reload" => Some((cmd::RELOAD, 0)),
         "quit" => Some((cmd::QUIT, 0)),
         _ => None,

@@ -1,0 +1,258 @@
+﻿// Лаунчер приложений xyevi-shell (rofi-подобный): поиск + превью + список.
+// С анимацией появления (slide-in) и логотипом axyevsi.
+import { Palette } from "panel.slint";
+
+export struct AppItem {
+    id: string,
+    title: string,
+    subtitle: string,
+    glyph: string,
+    accent: color,
+    selected: bool,
+}
+
+export component Launcher inherits Window {
+    title: "xyevi-launcher";
+    width: 900px;
+    height: 520px;
+    background: #12040A;
+
+    in property <image> logo;
+    in property <image> logo-wide;
+    in-out property <float> anim: 0.0;
+    in-out property <string> query: "";
+    in property <[AppItem]> apps;
+
+    callback query-changed(string);
+    callback launch(string);
+    callback dismiss();
+
+    Rectangle {
+        x: 6px;
+        y: 6px + (1.0 - root.anim) * 28px;
+        width: parent.width - 12px;
+        height: parent.height - 12px;
+        background: @linear-gradient(160deg, #260B16 0%, #1B0610 58%, #13040B 100%);
+        border-radius: 20px;
+        border-width: 1px;
+        border-color: #4A1020;
+        clip: true;
+        animate y { duration: 260ms; easing: ease-out; }
+
+        HorizontalLayout {
+            padding: 18px;
+            spacing: 16px;
+
+            // ---------- левая колонка: поиск + превью ----------
+            VerticalLayout {
+                width: 40%;
+                spacing: 12px;
+
+                Rectangle {
+                    height: 44px;
+                    border-radius: 22px;
+                    background: #12030A;
+                    border-width: 1px;
+                    border-color: #3A0E1D;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        alignment: center;
+                        Text {
+                            text: "⌕";
+                            color: Palette.accent-hi;
+                            font-size: 16px;
+                            vertical-alignment: center;
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: parent.height;
+                            background: #00000000;
+                            TextInput {
+                                width: parent.width;
+                                height: parent.height;
+                                text <=> root.query;
+                                color: Palette.strong;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                                edited() => {
+                                    root.query-changed(root.query);
+                                }
+                            }
+                            if root.query == "" : Text {
+                                text: "Поиск приложений";
+                                color: #8E5A6C;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                                horizontal-alignment: left;
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: 16px;
+                    background: @linear-gradient(160deg, #8A2446 0%, #4A1020 42%, #170509 100%);
+                    border-width: 1px;
+                    border-color: #4A1020;
+                    clip: true;
+
+                    Rectangle {
+                        x: -70px;
+                        y: parent.height - 76px + (1.0 - root.anim) * 40px;
+                        width: parent.width + 140px;
+                        height: 170px;
+                        border-radius: 85px;
+                        background: @linear-gradient(120deg, #A83D5A 0%, #3A0E1D 100%);
+                        animate y { duration: 340ms; easing: ease-out; }
+                    }
+                    Rectangle {
+                        x: -120px;
+                        y: parent.height - 30px + (1.0 - root.anim) * 30px;
+                        width: parent.width + 200px;
+                        height: 150px;
+                        border-radius: 75px;
+                        background: @linear-gradient(120deg, #2F0C19 0%, #12040A 100%);
+                        animate y { duration: 420ms; easing: ease-out; }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        Image {
+                            width: 112px;
+                            height: 88px;
+                            source: root.logo-wide;
+                            image-fit: contain;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: "axyevsi";
+                            color: Palette.strong;
+                            font-size: 24px;
+                            font-weight: 800;
+                            horizontal-alignment: center;
+                            letter-spacing: 2px;
+                        }
+                        Text {
+                            text: "wine · X11 · Rust";
+                            color: Palette.accent-hi;
+                            font-size: 11px;
+                            horizontal-alignment: center;
+                            letter-spacing: 1px;
+                        }
+                    }
+                    TouchArea {
+                        clicked => { root.dismiss(); }
+                    }
+                }
+            }
+
+            // ---------- правая колонка: приложения ----------
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 6px;
+
+                Rectangle {
+                    height: 30px;
+                    border-radius: 10px;
+                    background: Palette.card-hi;
+                    border-width: 1px;
+                    border-color: Palette.surface;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        alignment: center;
+                        Text {
+                            text: "Приложения";
+                            color: Palette.accent-hi;
+                            font-size: 11px;
+                            font-weight: 700;
+                            letter-spacing: 1px;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                for app in root.apps : Rectangle {
+                    height: 46px;
+                    border-radius: 12px;
+                    background: app.selected
+                        ? @linear-gradient(90deg, #7A1F3D 0%, #4A1020 100%)
+                        : Palette.card;
+                    border-width: 1px;
+                    border-color: app.selected ? Palette.accent : #34101C;
+                    animate background { duration: 160ms; easing: ease-out; }
+
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 14px;
+                        spacing: 12px;
+                        alignment: center;
+
+                        Rectangle {
+                            width: 30px;
+                            height: 30px;
+                            border-radius: 15px;
+                            background: app.accent;
+                            Text {
+                                text: app.glyph;
+                                color: Palette.strong;
+                                font-size: 12px;
+                                font-weight: 800;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 0px;
+                            Text {
+                                text: app.title;
+                                color: Palette.strong;
+                                font-size: 14px;
+                                font-weight: 700;
+                                horizontal-alignment: left;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: app.subtitle;
+                                color: Palette.accent-hi;
+                                font-size: 10px;
+                                horizontal-alignment: left;
+                                overflow: elide;
+                            }
+                        }
+
+                        if app.selected : Text {
+                            text: "↵";
+                            color: Palette.accent-hi;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    TouchArea {
+                        clicked => { root.launch(app.id); }
+                    }
+                }
+
+                Rectangle { vertical-stretch: 1; }
+
+                Text {
+                    text: "axyevsi · launcher";
+                    color: #8E5A6C;
+                    font-size: 9px;
+                    letter-spacing: 2px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+}

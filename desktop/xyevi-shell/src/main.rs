@@ -20,6 +20,11 @@ fn main() -> Result<()> {
     let arg = std::env::args().nth(1).unwrap_or_default();
     match arg.as_str() {
         "settings" | "settings-gui" => run_settings(),
+        "launcher" => run_launcher(),
+        "dock" => run_dock(),
+        "info" => run_info(),
+        "wallpaper" => run_wallpaper(),
+        "demo" => run_demo(),
         _ => run_panel(),
     }
 }
@@ -61,10 +66,266 @@ fn json_field(json: &str, key: &str) -> Option<String> {
     }
 }
 
+/// Достать массив строк из простого JSON: `"tasks":["a","b"]`.
+fn json_string_array(json: &str, key: &str) -> Vec<String> {
+    let pat = format!("\"{key}\":[");
+    let Some(i) = json.find(&pat) else {
+        return Vec::new();
+    };
+    let rest = &json[i + pat.len()..];
+    let Some(end) = rest.find(']') else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut chars = rest[..end].chars();
+    while let Some(c) = chars.next() {
+        if c == '"' {
+            let mut s = String::new();
+            while let Some(ch) = chars.next() {
+                match ch {
+                    '\\' => {
+                        if let Some(n) = chars.next() {
+                            s.push(n);
+                        }
+                    }
+                    '"' => break,
+                    _ => s.push(ch),
+                }
+            }
+            out.push(s);
+        }
+    }
+    out
+}
+
 // ---------------- панель ----------------
+
+#[derive(Clone)]
+struct AppDef {
+    id: String,
+    title: String,
+    subtitle: String,
+    glyph: String,
+    color: (u8, u8, u8),
+}
+
+fn builtin_apps() -> Vec<AppDef> {
+    let mut apps = vec![
+        AppDef {
+            id: "fastfetch".into(),
+            title: "Fastfetch".into(),
+            subtitle: "Системная информация в терминале".into(),
+            glyph: "◈".into(),
+            color: (208, 77, 109),
+        },
+        AppDef {
+            id: "term".into(),
+            title: "XTerm".into(),
+            subtitle: "Терминал".into(),
+            glyph: ">_".into(),
+            color: (168, 61, 90),
+        },
+        AppDef {
+            id: "settings".into(),
+            title: "Настройки xyevi".into(),
+            subtitle: "Оформление и поведение WM".into(),
+            glyph: "⚙".into(),
+            color: (122, 31, 61),
+        },
+        AppDef {
+            id: "info".into(),
+            title: "О системе".into(),
+            subtitle: "Сводка axyevsi".into(),
+            glyph: "i".into(),
+            color: (217, 138, 155),
+        },
+        AppDef {
+            id: "reload".into(),
+            title: "Перечитать конфиг WM".into(),
+            subtitle: "xyevi reload".into(),
+            glyph: "↻".into(),
+            color: (74, 16, 32),
+        },
+    ];
+    // .desktop-приложения из системы.
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(rd) = std::fs::read_dir("/usr/share/applications") {
+            for e in rd.flatten() {
+                let path = e.path();
+                if path.extension().and_then(|s| s.to_str()) != Some("desktop") {
+                    continue;
+                }
+                let Ok(text) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
+                let mut name = String::new();
+                let mut exec = String::new();
+                let mut no_display = false;
+                for line in text.lines() {
+                    if let Some(v) = line.strip_prefix("Name=") {
+                        if name.is_empty() {
+                            name = v.trim().to_string();
+                        }
+                    } else if let Some(v) = line.strip_prefix("Exec=") {
+                        if exec.is_empty() {
+                            exec = v.trim().to_string();
+                        }
+                    } else if line.trim() == "NoDisplay=true" {
+                        no_display = true;
+                    }
+                }
+                if no_display || name.is_empty() || exec.is_empty() {
+                    continue;
+                }
+                if name.eq_ignore_ascii_case("xterm") || name.eq_ignore_ascii_case("uxterm") {
+                    continue;
+                }
+                let glyph = name
+                    .chars()
+                    .next()
+                    .unwrap_or('•')
+                    .to_uppercase()
+                    .to_string();
+                apps.push(AppDef {
+                    id: format!("exec:{exec}"),
+                    title: name,
+                    subtitle: "Приложение".into(),
+                    glyph,
+                    color: (168, 61, 90),
+                });
+            }
+        }
+    }
+    apps
+}
+
+fn filter_apps(all: &[AppDef], query: &str) -> Vec<AppItem> {
+    let q = query.trim().to_lowercase();
+    all.iter()
+        .filter(|a| {
+            q.is_empty()
+                || a.title.to_lowercase().contains(&q)
+                || a.subtitle.to_lowercase().contains(&q)
+        })
+        .enumerate()
+        .map(|(i, a)| AppItem {
+            id: a.id.clone().into(),
+            title: a.title.clone().into(),
+            subtitle: a.subtitle.clone().into(),
+            glyph: a.glyph.clone().into(),
+            accent: slint::Color::from_rgb_u8(a.color.0, a.color.1, a.color.2),
+            selected: i == 0,
+        })
+        .collect()
+}
+
+fn set_launcher_apps(launcher: &Launcher, all: &[AppDef], query: &str) {
+    let items = filter_apps(all, query);
+    launcher.set_apps(slint::ModelRc::from(std::rc::Rc::new(
+        slint::VecModel::from(items),
+    )));
+}
+
+fn info_text() -> String {
+    format!(
+        "  Distro : axyevsi Linux 0.1 (wine)\n  Kernel : {}\n  CPU    : {}\n  GPU    : {}\n  Uptime : {}\n  Shell  : {}\n  Host   : {}@{}",
+        sysinfo::kernel(),
+        sysinfo::cpu_name(),
+        sysinfo::gpu_name(),
+        sysinfo::uptime(),
+        sysinfo::shell(),
+        sysinfo::user(),
+        sysinfo::hostname(),
+    )
+}
+
+fn load_logo() -> slint::Image {
+    for p in [
+        "/usr/share/axyevsi/logo.png",
+        "/usr/share/axyevsi/icons/axyevsi-app-256.png",
+    ] {
+        if let Ok(img) = slint::Image::load_from_path(std::path::Path::new(p)) {
+            return img;
+        }
+    }
+    slint::Image::default()
+}
+
+fn load_logo_wide() -> slint::Image {
+    for p in [
+        "/usr/share/axyevsi/logo-wide.png",
+        "/usr/share/axyevsi/icons/axyevsi-256.png",
+    ] {
+        if let Ok(img) = slint::Image::load_from_path(std::path::Path::new(p)) {
+            return img;
+        }
+    }
+    load_logo()
+}
+
+fn launch_app(id: &str) {
+    let exe = std::env::current_exe().ok();
+    match id {
+        "term" => {
+            let _ = std::process::Command::new("xterm")
+                .args(["-bg", "#1B0710", "-fg", "#F2D9E0", "-fa", "DejaVu Sans Mono", "-fs", "10"])
+                .spawn();
+        }
+        "fastfetch" => {
+            let _ = std::process::Command::new("xterm")
+                .args([
+                    "-bg",
+                    "#1B0710",
+                    "-fg",
+                    "#F2D9E0",
+                    "-fa",
+                    "DejaVu Sans Mono",
+                    "-fs",
+                    "10",
+                    "-e",
+                    "/usr/bin/bash",
+                    "-c",
+                    "L=/usr/share/axyevsi/ascii/logo-ansi.txt; if [ -f \"$L\" ]; then fastfetch --logo \"$L\" --color-keys \"#A83D5A\" --color-title \"#D04D6D\" --color-separator \"#7A1F3D\"; else fastfetch; fi; exec /usr/bin/bash",
+                ])
+                .spawn();
+        }
+        "settings" => {
+            if let Some(exe) = exe {
+                let _ = std::process::Command::new(exe).arg("settings").spawn();
+            }
+        }
+        "reload" => {
+            let _ = ipc("reload");
+        }
+        other => {
+            if let Some(cmd) = other.strip_prefix("exec:") {
+                let cmd = cmd.split('%').next().unwrap_or(cmd).trim();
+                let _ = std::process::Command::new("sh").args(["-c", cmd]).spawn();
+            }
+        }
+    }
+}
+
+fn spawn_self(arg: &str) {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = std::process::Command::new(exe).arg(arg).spawn();
+    }
+}
 
 fn run_panel() -> Result<()> {
     let ui = Panel::new()?;
+    ui.set_logo(load_logo());
+
+    // Воркспейсы.
+    ui.on_workspace_clicked(|ws| {
+        let _ = ipc(&format!("workspace {ws}"));
+    });
+    // Лаунчер и «О системе» — отдельные процессы-окна (как rofi / панель).
+    ui.on_launcher_clicked(|| spawn_self("launcher"));
+    ui.on_info_clicked(|| spawn_self("info"));
+    // Настройки.
+    ui.on_settings_clicked(|| spawn_self("settings"));
 
     // Начальная заливка.
     refresh_panel(&ui);
@@ -86,60 +347,287 @@ fn run_panel() -> Result<()> {
     Ok(())
 }
 
+/// Демо-режим для скриншотов: панель + через пару секунд лаунчер и «О системе».
+fn run_demo() -> Result<()> {
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(1400));
+        spawn_self("launcher");
+    });
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(2000));
+        spawn_self("info");
+    });
+    run_panel()
+}
+
+fn run_launcher() -> Result<()> {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    let ui = Launcher::new()?;
+    ui.set_logo(load_logo());
+    ui.set_logo_wide(load_logo_wide());
+    let all = Rc::new(builtin_apps());
+    let initial = filter_apps(&all, "");
+    ui.set_query("".into());
+    ui.set_apps(slint::ModelRc::from(Rc::new(slint::VecModel::from(initial))));
+
+    {
+        let all = all.clone();
+        let weak = ui.as_weak();
+        ui.on_query_changed(move |q| {
+            if let Some(ui) = weak.upgrade() {
+                let items = filter_apps(&all, &q);
+                ui.set_apps(slint::ModelRc::from(Rc::new(slint::VecModel::from(items))));
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        ui.on_launch(move |id| {
+            let id = id.to_string();
+            if id == "info" {
+                spawn_self("info");
+            } else {
+                launch_app(&id);
+            }
+            if let Some(ui) = weak.upgrade() {
+                let _ = ui.hide();
+            }
+            let _ = slint::quit_event_loop();
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        ui.on_dismiss(move || {
+            if let Some(ui) = weak.upgrade() {
+                let _ = ui.hide();
+            }
+            let _ = slint::quit_event_loop();
+        });
+    }
+
+    let _ = ui.show();
+    {
+        let w = ui.as_weak();
+        let t = slint::Timer::default();
+        t.start(slint::TimerMode::SingleShot, Duration::from_millis(30), move || {
+            if let Some(ui) = w.upgrade() {
+                ui.set_anim(1.0);
+            }
+        });
+        std::mem::forget(t);
+    }
+    ui.run()?;
+    Ok(())
+}
+
+fn run_wallpaper() -> Result<()> {
+    let ui = Wallpaper::new()?;
+    ui.set_logo(load_logo());
+    const PHASES: [(f32, f32, f32, f32, f32, f32); 4] = [
+        (0.08, 0.04, 0.62, 0.50, 0.30, 0.62),
+        (0.55, 0.10, 0.10, 0.55, 0.62, 0.28),
+        (0.30, 0.30, 0.70, 0.12, 0.05, 0.50),
+        (0.15, 0.52, 0.40, 0.62, 0.66, 0.06),
+    ];
+    let weak = ui.as_weak();
+    let idx = std::rc::Rc::new(std::cell::Cell::new(0usize));
+    let timer = slint::Timer::default();
+    timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(5000),
+        move || {
+            if let Some(ui) = weak.upgrade() {
+                let i = (idx.get() + 1) % PHASES.len();
+                idx.set(i);
+                let p = PHASES[i];
+                ui.set_b1x(p.0);
+                ui.set_b1y(p.1);
+                ui.set_b2x(p.2);
+                ui.set_b2y(p.3);
+                ui.set_b3x(p.4);
+                ui.set_b3y(p.5);
+            }
+        },
+    );
+    ui.run()?;
+    Ok(())
+}
+
+fn run_dock() -> Result<()> {
+    let ui = Dock::new()?;
+    refresh_dock(&ui);
+    ui.on_item_clicked(|idx| {
+        let _ = ipc(&format!("focus {idx}"));
+    });
+    ui.on_all_apps_clicked(|| spawn_self("launcher"));
+
+    let weak = ui.as_weak();
+    let timer = slint::Timer::default();
+    timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(700),
+        move || {
+            if let Some(ui) = weak.upgrade() {
+                refresh_dock(&ui);
+            }
+        },
+    );
+
+    let _ = ui.show();
+    {
+        let w = ui.as_weak();
+        let t = slint::Timer::default();
+        t.start(slint::TimerMode::SingleShot, Duration::from_millis(40), move || {
+            if let Some(ui) = w.upgrade() {
+                ui.set_anim(1.0);
+            }
+        });
+        std::mem::forget(t);
+    }
+    ui.run()?;
+    Ok(())
+}
+
+fn app_visual(title: &str) -> (&'static str, (u8, u8, u8)) {
+    let t = title.to_lowercase();
+    if t.contains("xterm") || t.contains("fastfetch") || t.contains("терминал") || t.contains("bash") {
+        (">_", (168, 61, 90))
+    } else if t.contains("настрой") || t.contains("settings") {
+        ("⚙", (122, 31, 61))
+    } else if t.contains("лаунчер") || t.contains("launcher") || t.contains("приложен") {
+        ("⌕", (208, 77, 109))
+    } else if t.contains("систем") || t.contains("info") {
+        ("i", (217, 138, 155))
+    } else if t.contains("xyevi") || t.contains("shell") {
+        ("◈", (208, 77, 109))
+    } else {
+        ("•", (168, 61, 90))
+    }
+}
+
+fn refresh_dock(ui: &Dock) {
+    let mut tasks: Vec<String> = Vec::new();
+    let mut focused: Option<String> = None;
+    if let Some(json) = ipc("status") {
+        tasks = json_string_array(&json, "tasks");
+        focused = json_field(&json, "focused").filter(|t| t != "null");
+    }
+    let items: Vec<DockItem> = tasks
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let (glyph, col) = app_visual(t);
+            DockItem {
+                index: i as i32,
+                title: t.clone().into(),
+                glyph: glyph.into(),
+                accent: slint::Color::from_rgb_u8(col.0, col.1, col.2),
+                focused: focused.as_deref() == Some(t.as_str()),
+            }
+        })
+        .collect();
+    ui.set_items(slint::ModelRc::from(std::rc::Rc::new(
+        slint::VecModel::from(items),
+    )));
+}
+
+fn run_info() -> Result<()> {
+    let ui = Info::new()?;
+    ui.set_logo(load_logo());
+    ui.set_logo_wide(load_logo_wide());
+    ui.set_info_text(info_text().into());
+
+    {
+        let weak = ui.as_weak();
+        ui.on_dismiss(move || {
+            if let Some(ui) = weak.upgrade() {
+                let _ = ui.hide();
+            }
+            let _ = slint::quit_event_loop();
+        });
+    }
+
+    let weak = ui.as_weak();
+    let timer = slint::Timer::default();
+    timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(1000),
+        move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_info_text(info_text().into());
+            }
+        },
+    );
+
+    let _ = ui.show();
+    {
+        let w = ui.as_weak();
+        let t = slint::Timer::default();
+        t.start(slint::TimerMode::SingleShot, Duration::from_millis(30), move || {
+            if let Some(ui) = w.upgrade() {
+                ui.set_anim(1.0);
+            }
+        });
+        std::mem::forget(t);
+    }
+    ui.run()?;
+    Ok(())
+}
+
 fn refresh_panel(ui: &Panel) {
-    ui.set_clock(slint::SharedString::from(sysinfo::clock()));
+    use slint::SharedString;
+    ui.set_clock(SharedString::from(sysinfo::clock()));
+    ui.set_date_text(SharedString::from(sysinfo::date_short()));
+    ui.set_cpu_text(SharedString::from(format!(
+        "CPU {}%",
+        sysinfo::cpu_percent()
+    )));
+    ui.set_mem_text(SharedString::from(format!("RAM {}", sysinfo::mem_short())));
 
     // Батарея.
     if let Some(b) = sysinfo::battery() {
-        ui.set_battery(slint::SharedString::from(format!("▮{b}%")));
+        ui.set_battery(SharedString::from(format!("{b}%")));
     } else {
-        ui.set_battery(slint::SharedString::from(""));
+        ui.set_battery(SharedString::from("AC"));
     }
 
     // Сеть.
     let (iface, online) = sysinfo::network();
-    let icon = match iface.get(..2) {
-        Some("wl") => "▂▄▆",
-        Some("en") => "▮",
-        _ => "✕",
-    };
-    ui.set_net(slint::SharedString::from(if online {
-        format!("{icon} {iface}")
+    ui.set_net(SharedString::from(if online {
+        iface
     } else {
-        "✕ offline".to_string()
+        "offline".to_string()
     }));
 
     // Громкость.
     let (vol, muted) = sysinfo::volume();
-    ui.set_volume(slint::SharedString::from(if muted {
-        "⯀".to_string()
+    ui.set_volume(SharedString::from(if muted || vol == 0 {
+        "—".to_string()
     } else {
-        format!("◂{vol}%")
+        format!("{vol}%")
     }));
 
     // Раскладка.
-    ui.set_lang(slint::SharedString::from(sysinfo::layout()));
+    ui.set_lang(SharedString::from(sysinfo::layout()));
 
     // Статус WM по IPC (режим/воркспейс/заголовок).
     if let Some(json) = ipc("status") {
         if let Some(mode) = json_field(&json, "mode") {
-            ui.set_mode(slint::SharedString::from(mode));
+            ui.set_mode(SharedString::from(mode));
         }
         if let Some(ws) = json_field(&json, "workspace").and_then(|v| v.parse::<i32>().ok()) {
             ui.set_workspace(ws);
         }
         if let Some(wsc) = json_field(&json, "workspaces").and_then(|v| v.parse::<i32>().ok()) {
             let list: Vec<i32> = (1..=wsc).collect();
-            ui.set_ws_list(slint::ModelRc::from(
-                std::rc::Rc::new(slint::VecModel::from(list)),
-            ));
+            ui.set_ws_list(slint::ModelRc::from(std::rc::Rc::new(
+                slint::VecModel::from(list),
+            )));
         }
         if let Some(t) = json_field(&json, "focused") {
-            if t != "null" {
-                ui.set_title_text(slint::SharedString::from(t));
-            } else {
-                ui.set_title_text(slint::SharedString::from(""));
-            }
+            ui.set_title_text(SharedString::from(if t != "null" { t } else { String::new() }));
         }
     }
 }

@@ -49,6 +49,18 @@ struct Wm {
     net_active_window: Atom,
     net_wm_name: Atom,
     cmd_atom: Atom,
+    /// Окна-доки (наша верхняя панель xyevi-shell): не тайлятся, живут сверху.
+    docks: Vec<Window>,
+    /// Всплывающие окна шелла (лаунчер, «О системе»): плавают поверх, не тайлятся.
+    floats: Vec<Window>,
+    /// Высота зарезервированной верхней полосы под док.
+    top_inset: i32,
+    /// Фоновые окна (обои рабочего стола xyevi-wallpaper): всегда ниже всех.
+    backgrounds: Vec<Window>,
+    /// Нижний док (панель запущенных приложений) — плавает по центру снизу.
+    bottom_dock: Option<Window>,
+    /// Высота нижней зарезервированной полосы под док.
+    bottom_inset: i32,
 }
 
 impl Wm {
@@ -99,6 +111,7 @@ impl Wm {
             workspaces: config.workspaces.max(1),
             windows: 0,
             focused: None,
+            tasks: Vec::new(),
         }));
 
         let mut wm = Wm {
@@ -117,6 +130,12 @@ impl Wm {
             net_active_window,
             net_wm_name,
             cmd_atom,
+            docks: Vec::new(),
+            floats: Vec::new(),
+            top_inset: 0,
+            backgrounds: Vec::new(),
+            bottom_dock: None,
+            bottom_inset: 0,
         };
         wm.rebuild_keymap()?;
         wm.grab_keys()?;
@@ -156,6 +175,121 @@ impl Wm {
     // ---------- управление окнами ----------
 
     fn on_map_request(&mut self, win: Window) -> Result<()> {
+        // Окна шелла: верхняя панель (dock), лаунчер и «О системе» (floating).
+        let title = self.window_title(win).unwrap_or_default();
+        let (sw, sh) = {
+            let s = &self.conn.setup().roots[self.screen_num];
+            (s.width_in_pixels as i32, s.height_in_pixels as i32)
+        };
+        if title == "xyevi-wallpaper" {
+            let _ = self.conn.change_window_attributes(
+                win,
+                &ChangeWindowAttributesAux::new().event_mask(EventMask::NO_EVENT),
+            );
+            let aux = ConfigureWindowAux::new()
+                .x(0)
+                .y(0)
+                .width(sw as u32)
+                .height(sh as u32)
+                .border_width(0)
+                .stack_mode(StackMode::BELOW);
+            self.conn.configure_window(win, &aux)?;
+            self.conn.map_window(win)?;
+            if !self.backgrounds.contains(&win) {
+                self.backgrounds.push(win);
+            }
+            self.arrange()?;
+            self.conn.flush()?;
+            return Ok(());
+        }
+        if title == "xyevi-dock" {
+            let _ = self.conn.change_window_attributes(
+                win,
+                &ChangeWindowAttributesAux::new().event_mask(EventMask::NO_EVENT),
+            );
+            let g = self.conn.get_geometry(win)?.reply()?;
+            let (w, h) = (g.width.max(160) as i32, g.height.max(40) as i32);
+            let (x, y) = ((sw - w) / 2, (sh - h - 12).max(0));
+            let aux = ConfigureWindowAux::new()
+                .x(x)
+                .y(y)
+                .width(w as u32)
+                .height(h as u32)
+                .border_width(0)
+                .stack_mode(StackMode::ABOVE);
+            self.conn.configure_window(win, &aux)?;
+            self.conn.map_window(win)?;
+            self.bottom_dock = Some(win);
+            self.bottom_inset = h + 22;
+            self.arrange()?;
+            self.conn.flush()?;
+            return Ok(());
+        }
+        if title == "xyevi-shell" {
+            let _ = self.conn.change_window_attributes(
+                win,
+                &ChangeWindowAttributesAux::new().event_mask(EventMask::NO_EVENT),
+            );
+            let g = self.conn.get_geometry(win)?.reply()?;
+            let h = if (18..=80).contains(&g.height) {
+                g.height as i32
+            } else {
+                38
+            };
+            let aux = ConfigureWindowAux::new()
+                .x(0)
+                .y(0)
+                .width(sw as u32)
+                .height(h as u32)
+                .border_width(0)
+                .stack_mode(StackMode::ABOVE);
+            self.conn.configure_window(win, &aux)?;
+            self.conn.map_window(win)?;
+            if !self.docks.contains(&win) {
+                self.docks.push(win);
+            }
+            self.top_inset = h;
+            self.arrange()?;
+            self.conn.flush()?;
+            return Ok(());
+        }
+        if title == "xyevi-launcher" || title == "xyevi-info" {
+            let _ = self.conn.change_window_attributes(
+                win,
+                &ChangeWindowAttributesAux::new().event_mask(
+                    EventMask::ENTER_WINDOW | EventMask::FOCUS_CHANGE,
+                ),
+            );
+            let g = self.conn.get_geometry(win)?.reply()?;
+            let (w, h) = (g.width.max(160) as i32, g.height.max(100) as i32);
+            let (x, y) = if title == "xyevi-launcher" {
+                (((sw - w) / 2 - 70).max(12), ((sh - h) / 2 - 46).max(48))
+            } else {
+                ((sw - w - 28).max(8), (sh - h - 94).max(8))
+            };
+            let aux = ConfigureWindowAux::new()
+                .x(x)
+                .y(y)
+                .width(w as u32)
+                .height(h as u32)
+                .border_width(0)
+                .stack_mode(StackMode::ABOVE);
+            self.conn.configure_window(win, &aux)?;
+            self.conn.map_window(win)?;
+            if !self.floats.contains(&win) {
+                self.floats.push(win);
+            }
+            let _ = self.conn.set_input_focus(
+                InputFocus::POINTER_ROOT,
+                win,
+                x11rb::CURRENT_TIME,
+            );
+            // Переупорядочить плавающие окна: «О системе» всегда выше лаунчера.
+            self.arrange()?;
+            let _ = self.conn.flush();
+            return Ok(());
+        }
+
         self.conn.change_window_attributes(
             win,
             &ChangeWindowAttributesAux::new().event_mask(
@@ -175,6 +309,16 @@ impl Wm {
     }
 
     fn on_unmap(&mut self, win: Window) -> Result<()> {
+        if let Some(i) = self.docks.iter().position(|w| *w == win) {
+            self.docks.remove(i);
+            self.top_inset = 0;
+        }
+        self.floats.retain(|w| *w != win);
+        self.backgrounds.retain(|w| *w != win);
+        if self.bottom_dock == Some(win) {
+            self.bottom_dock = None;
+            self.bottom_inset = 0;
+        }
         for ws in &mut self.workspaces {
             ws.retain(|w| *w != win);
         }
@@ -187,6 +331,13 @@ impl Wm {
     }
 
     fn on_configure_request(&mut self, e: &ConfigureRequestEvent) -> Result<()> {
+        if self.docks.contains(&e.window)
+            || self.floats.contains(&e.window)
+            || self.backgrounds.contains(&e.window)
+            || self.bottom_dock == Some(e.window)
+        {
+            return Ok(());
+        }
         let aux = ConfigureWindowAux::new()
             .x(e.x as i32)
             .y(e.y as i32)
@@ -225,6 +376,7 @@ impl Wm {
                 self.set_mode(m);
             }
             info::cmd::WORKSPACE => self.switch_workspace(arg),
+            info::cmd::FOCUS_WINDOW => self.focus_index(arg),
             info::cmd::RELOAD => self.reload()?,
             info::cmd::QUIT => std::process::exit(0),
             _ => {}
@@ -234,6 +386,12 @@ impl Wm {
 
     /// Сделать окно активным (фокус ввода + подсветка рамки).
     fn focus(&mut self, win: Window) -> Result<()> {
+        if self.docks.contains(&win)
+            || self.backgrounds.contains(&win)
+            || self.bottom_dock == Some(win)
+        {
+            return Ok(());
+        }
         if self.focused == Some(win) {
             return Ok(());
         }
@@ -321,6 +479,13 @@ impl Wm {
         );
         self.conn.flush()?;
         Ok(())
+    }
+
+    fn focus_index(&mut self, idx: u32) {
+        let ws = self.workspaces[self.current_ws].clone();
+        if let Some(w) = ws.get(idx as usize) {
+            let _ = self.focus(*w);
+        }
     }
 
     fn cycle_focus(&mut self, forward: bool) {
@@ -416,11 +581,12 @@ impl Wm {
 
     fn arrange(&mut self) -> Result<()> {
         let screen = &self.conn.setup().roots[self.screen_num];
+        let inset = (self.top_inset.max(0) + self.bottom_inset.max(0)) as u16;
         let geom = Geometry {
             x: 0,
-            y: 0,
+            y: self.top_inset,
             width: screen.width_in_pixels,
-            height: screen.height_in_pixels,
+            height: screen.height_in_pixels.saturating_sub(inset),
         };
         let params = LayoutParams {
             gaps_inner: self.config.gaps_inner,
@@ -439,6 +605,67 @@ impl Wm {
                 .height(r.h)
                 .border_width(bw);
             self.conn.configure_window(*win, &aux)?;
+        }
+        // Обои — всегда в самом низу.
+        for w in self.backgrounds.clone() {
+            let _ = self.conn.configure_window(
+                w,
+                &ConfigureWindowAux::new()
+                    .x(0)
+                    .y(0)
+                    .width(screen.width_in_pixels as u32)
+                    .height(screen.height_in_pixels as u32)
+                    .border_width(0)
+                    .stack_mode(StackMode::BELOW),
+            );
+        }
+        // Плавающие окна шелла и док — всегда поверх тайлов; «О системе» — выше лаунчера.
+        let fl = self.floats.clone();
+        let mut order: Vec<Window> = fl
+            .iter()
+            .filter(|w| self.window_title(**w).as_deref() != Some("xyevi-info"))
+            .cloned()
+            .collect();
+        order.extend(
+            fl.iter()
+                .filter(|w| self.window_title(**w).as_deref() == Some("xyevi-info"))
+                .cloned(),
+        );
+        for w in order {
+            let _ = self.conn.configure_window(
+                w,
+                &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE),
+            );
+        }
+        for w in self.docks.clone() {
+            let _ = self.conn.configure_window(
+                w,
+                &ConfigureWindowAux::new()
+                    .x(0)
+                    .y(0)
+                    .width(screen.width_in_pixels as u32)
+                    .height(self.top_inset.max(1) as u32)
+                    .border_width(0)
+                    .stack_mode(StackMode::ABOVE),
+            );
+        }
+        if let Some(w) = self.bottom_dock {
+            if let Ok(cookie) = self.conn.get_geometry(w) {
+                if let Ok(g) = cookie.reply() {
+                    let dw = g.width as i32;
+                    let dh = g.height as i32;
+                    let _ = self.conn.configure_window(
+                        w,
+                        &ConfigureWindowAux::new()
+                            .x((screen.width_in_pixels as i32 - dw) / 2)
+                            .y((screen.height_in_pixels as i32 - dh - 12).max(0))
+                            .width(g.width as u32)
+                            .height(g.height as u32)
+                            .border_width(0)
+                            .stack_mode(StackMode::ABOVE),
+                    );
+                }
+            }
         }
         self.conn.flush()?;
         self.update_status();
@@ -503,6 +730,10 @@ impl Wm {
             s.workspaces = self.workspaces.len() as u32;
             s.windows = self.workspaces[self.current_ws].len();
             s.focused = self.focused.and_then(|w| self.window_title(w));
+            s.tasks = self.workspaces[self.current_ws]
+                .iter()
+                .filter_map(|w| self.window_title(*w))
+                .collect();
         }
     }
 
