@@ -35,6 +35,7 @@ impl Builder {
                 if let Some(path) = fetched {
                     if looks_like_archive(&path) {
                         extract_archive(&path, &srcdir)?;
+                        let _ = std::fs::remove_file(&path);
                         first = false;
                     } else if first {
                         // Non-archive local file: just leave it; treat srcdir as tree.
@@ -42,11 +43,16 @@ impl Builder {
                     }
                 }
             }
-            self.run_if_nonempty(&recipe.build_script, &srcdir, recipe, recipe_dir, &pkgdir)?;
+            // Most tarballs unpack into a single top-level directory
+            // (e.g. hello-2.12.1/). Build/install from inside it, like `$srcdir`
+            // in makepkg, instead of the wrapper directory.
+            let build_dir = effective_source_dir(&srcdir);
+            self.run_if_nonempty(&recipe.build_script, &build_dir, recipe, recipe_dir, &pkgdir)?;
         }
 
         // 2. Install script must produce $STAGE/payload.
-        self.run_script("install", &recipe.install_script, &srcdir, recipe, recipe_dir, &pkgdir)?;
+        let build_dir = effective_source_dir(&srcdir);
+        self.run_script("install", &recipe.install_script, &build_dir, recipe, recipe_dir, &pkgdir)?;
 
         // 3. Ensure payload exists.
         if !pkgdir.join("payload").exists() {
@@ -173,6 +179,23 @@ fn resolve_local(rest: &str, recipe_dir: &Path) -> PathBuf {
     } else {
         recipe_dir.join(rest)
     }
+}
+
+/// If `srcdir` contains exactly one directory (the usual result of extracting a
+/// release tarball) — ignoring leftover archive files — return that
+/// subdirectory; otherwise return `srcdir` unchanged.
+fn effective_source_dir(srcdir: &Path) -> PathBuf {
+    if let Ok(entries) = std::fs::read_dir(srcdir) {
+        let dirs: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .collect();
+        if dirs.len() == 1 {
+            return dirs[0].clone();
+        }
+    }
+    srcdir.to_path_buf()
 }
 
 fn looks_like_archive(p: &Path) -> bool {

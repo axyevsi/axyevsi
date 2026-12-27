@@ -17,6 +17,11 @@ pub fn repo_add(stage: &Path, repo_dir: &Path, sign_key: Option<&Path>) -> Resul
     // Fill in the file list from payload/ if not already present.
     if m.files.is_empty() {
         m.files = archive::collect_payload(stage)?;
+        // Persist the enriched manifest back to the stage dir: `archive::build`
+        // packs the on-disk `manifest.json`, so without this the archive would
+        // embed `files: []` and post-install `db.json` would lose file tracking
+        // (breaking `axy owns`/`axy check`).
+        std::fs::write(&manifest_path, serde_json::to_vec_pretty(&m)?)?;
     }
 
     std::fs::create_dir_all(repo_dir)?;

@@ -85,6 +85,7 @@ pub fn spawn_ipc(status: Shared, cmd_atom: u32, root: u32) {
     use std::os::unix::net::UnixListener;
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::{ClientMessageEvent, EventMask};
+    use x11rb::protocol::xproto::ConnectionExt as _;
     use x11rb::rust_connection::RustConnection;
 
     let path = socket_path();
@@ -112,7 +113,7 @@ pub fn spawn_ipc(status: Shared, cmd_atom: u32, root: u32) {
             }
             let line = line.trim();
             if let Some((code, arg)) = parse_command(line) {
-                if let Some(conn) = &cmd_conn {
+                if let Some((conn, _screen)) = &cmd_conn {
                     let ev = ClientMessageEvent::new(32, root, cmd_atom, [code, arg, 0, 0, 0]);
                     let _ = conn.send_event(
                         false,
