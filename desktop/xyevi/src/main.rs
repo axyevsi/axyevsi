@@ -18,7 +18,8 @@ use info::{Shared, Status};
 use layout::{Geometry, LayoutParams, Mode};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use x11rb::connection::Connection;
+use x11rb::connection::{Connection, RequestConnection};
+use x11rb::protocol::shape::{self, ConnectionExt as ShapeExt, SK, SO};
 use x11rb::protocol::xproto::*;
 use x11rb::protocol::Event;
 use x11rb::rust_connection::RustConnection;
@@ -234,6 +235,8 @@ impl Wm {
                 .stack_mode(StackMode::ABOVE);
             self.conn.configure_window(win, &aux)?;
             self.conn.map_window(win)?;
+            // Скруглённая форма окна: чёрные углы/поля вокруг стекла вырезаны.
+            self.shape_round(win, w, h, 4, 20);
             self.bottom_dock = Some(win);
             self.bottom_inset = h + 22;
             self.arrange()?;
@@ -262,6 +265,8 @@ impl Wm {
                 .stack_mode(StackMode::ABOVE);
             self.conn.configure_window(win, &aux)?;
             self.conn.map_window(win)?;
+            // Панель — стеклянная «капсула» без тёмных углов.
+            self.shape_round(win, w, h, 0, 21);
             if !self.docks.contains(&win) {
                 self.docks.push(win);
             }
@@ -301,6 +306,13 @@ impl Wm {
                 .stack_mode(StackMode::ABOVE);
             self.conn.configure_window(win, &aux)?;
             self.conn.map_window(win)?;
+            let (ins, rad) = match title.as_str() {
+                "xyevi-launcher" => (6, 20),
+                "xyevi-info" => (6, 18),
+                "xyevi-sidebar" => (4, 20),
+                _ => (4, 18), // xyevi-power
+            };
+            self.shape_round(win, w, h, ins, rad);
             if !self.floats.contains(&win) {
                 self.floats.push(win);
             }
@@ -372,6 +384,8 @@ impl Wm {
                 .border_width(0)
                 .stack_mode(StackMode::ABOVE);
             self.conn.configure_window(e.window, &aux)?;
+            // Ширина дока меняется динамически — обновляем скруглённую форму.
+            self.shape_round(e.window, w, h, 4, 20);
             self.conn.flush()?;
             return Ok(());
         }
@@ -392,6 +406,88 @@ impl Wm {
         self.conn.configure_window(e.window, &aux)?;
         self.conn.flush()?;
         Ok(())
+    }
+
+    /// Вырезать у окна скруглённую форму через X Shape: поля и углы становятся
+    /// по-настоящему прозрачными (видны обои), чёрных рамок вокруг стекла нет.
+    fn shape_round(&self, win: Window, w: i32, h: i32, inset: i32, radius: i32) {
+        if self
+            .conn
+            .extension_information(shape::X11_EXTENSION_NAME)
+            .ok()
+            .flatten()
+            .is_none()
+        {
+            return;
+        }
+        if w < 2 * inset + 2 * radius + 2 || h < 2 * inset + 2 * radius + 2 {
+            return;
+        }
+        let res: Result<()> = (|| {
+            let pixmap = self.conn.generate_id()?;
+            self.conn.create_pixmap(1, pixmap, win, w as u16, h as u16)?;
+            let gc = self.conn.generate_id()?;
+            self.conn.create_gc(
+                gc,
+                pixmap,
+                &CreateGCAux::new().foreground(1u32).background(0u32),
+            )?;
+            let x0 = inset as i16;
+            let y0 = inset as i16;
+            let bw = (w - 2 * inset) as u16;
+            let bh = (h - 2 * inset) as u16;
+            let d = (2 * radius) as u16;
+            let r = radius as i16;
+            // тело: центральная полоса + горизонтальная полоса
+            self.conn.poly_fill_rectangle(
+                pixmap,
+                gc,
+                &[
+                    Rectangle {
+                        x: x0 + r,
+                        y: y0,
+                        width: bw - 2 * radius as u16,
+                        height: bh,
+                    },
+                    Rectangle {
+                        x: x0,
+                        y: y0 + r,
+                        width: bw,
+                        height: bh - 2 * radius as u16,
+                    },
+                ],
+            )?;
+            // четыре угловые дуги (углы в 1/64° против часовой стрелки от 3 часов)
+            let ax = x0 + bw as i16 - d as i16;
+            let ay = y0 + bh as i16 - d as i16;
+            let a = |x: i16, y: i16, start: i16| x11rb::protocol::xproto::Arc {
+                x,
+                y,
+                width: d,
+                height: d,
+                angle1: start,
+                angle2: 90 * 64,
+            };
+            self.conn.poly_fill_arc(
+                pixmap,
+                gc,
+                &[
+                    a(x0, y0, 90 * 64),
+                    a(ax, y0, 0),
+                    a(ax, ay, 270 * 64),
+                    a(x0, ay, 180 * 64),
+                ],
+            )?;
+            self.conn.shape_mask(SO::SET, SK::BOUNDING, win, 0, 0, pixmap)?;
+            let _ = self.conn.free_gc(gc);
+            let _ = self.conn.free_pixmap(pixmap);
+            self.conn.flush()?;
+            Ok(())
+        })();
+        if let Err(e) = res {
+            let _ = self.conn.flush();
+            eprintln!("shape_round: {e}");
+        }
     }
 
     fn on_button(&mut self, e: ButtonPressEvent) -> Result<()> {
