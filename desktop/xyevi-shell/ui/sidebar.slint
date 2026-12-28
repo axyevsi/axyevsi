@@ -64,6 +64,7 @@ component Tile inherits Rectangle {
 
 component ActionBtn inherits Rectangle {
     in property <string> label: "";
+    in property <string> icon: "";
     callback clicked();
     height: 34px;
     border-radius: 10px;
@@ -71,13 +72,23 @@ component ActionBtn inherits Rectangle {
     border-width: 1px;
     border-color: ab.has-hover ? Palette.accent : #451425;
     animate background { duration: 150ms; easing: ease-out; }
-    Text {
-        text: root.label;
-        color: ab.has-hover ? Palette.strong : Palette.accent-hi;
-        font-size: 11px;
-        font-weight: 600;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 7px;
+        alignment: center;
+        VIcon {
+            sz: 14px;
+            tint: ab.has-hover ? Palette.strong : Palette.accent-hi;
+            d: root.icon;
+        }
+        Text {
+            text: root.label;
+            color: ab.has-hover ? Palette.strong : Palette.accent-hi;
+            font-size: 10px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
     }
     ab := TouchArea { clicked => { root.clicked(); } }
 }
@@ -275,13 +286,13 @@ export component Sidebar inherits Window {
             // ---------- действия ----------
             HorizontalLayout {
                 spacing: 8px;
-                ActionBtn { label: "Лаунчер"; horizontal-stretch: 1; clicked => { root.action("launcher"); } }
-                ActionBtn { label: "О системе"; horizontal-stretch: 1; clicked => { root.action("info"); } }
+                ActionBtn { label: "Лаунчер"; icon: "M 11 4 C 6.58 4 3 7.58 3 12 C 3 16.42 6.58 20 11 20 C 15.42 20 19 16.42 19 12 C 19 7.58 15.42 4 11 4 Z M 16.5 16.5 L 21 21"; horizontal-stretch: 1; clicked => { root.action("launcher"); } }
+                ActionBtn { label: "О системе"; icon: "M 12 3 C 7 3 3 7 3 12 C 3 17 7 21 12 21 C 17 21 21 17 21 12 C 21 7 17 3 12 3 Z M 12 11 V 16 M 12 8 V 8.2"; horizontal-stretch: 1; clicked => { root.action("info"); } }
             }
             HorizontalLayout {
                 spacing: 8px;
-                ActionBtn { label: "Терминал"; horizontal-stretch: 1; clicked => { root.action("term"); } }
-                ActionBtn { label: "Reload WM"; horizontal-stretch: 1; clicked => { root.action("reload"); } }
+                ActionBtn { label: "Терминал"; icon: "M 4 17 L 10 11 L 4 5 M 12 19 L 20 19"; horizontal-stretch: 1; clicked => { root.action("term"); } }
+                ActionBtn { label: "Reload WM"; icon: "M 20 12 C 20 16.4 16.4 20 12 20 C 7.6 20 4 16.4 4 12 C 4 7.6 7.6 4 12 4 C 14.8 4 17.3 5.4 18.8 7.6 M 19 3 V 8 H 14"; horizontal-stretch: 1; clicked => { root.action("reload"); } }
             }
 
             // ---------- сводка ----------

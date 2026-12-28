@@ -133,7 +133,15 @@ export component Panel inherits Window {
         spacing: 6px;
         alignment: center;
 
-        // ---------- слева: логотип + часы ----------
+        // ---------- слева: сетка приложений, поиск, логотип + часы ----------
+        RoundBtn {
+            icon: "M 3 3 H 10 V 10 H 3 Z M 14 3 H 21 V 10 H 14 Z M 3 14 H 10 V 21 H 3 Z M 14 14 H 21 V 21 H 14 Z";
+            clicked => { root.launcher-clicked(); }
+        }
+        RoundBtn {
+            icon: "M 11 4 C 6.58 4 3 7.58 3 12 C 3 16.42 6.58 20 11 20 C 15.42 20 19 16.42 19 12 C 19 7.58 15.42 4 11 4 Z M 16.5 16.5 L 21 21";
+            clicked => { root.launcher-clicked(); }
+        }
         Rectangle {
             width: 108px;
             height: 28px;
@@ -176,34 +184,21 @@ export component Panel inherits Window {
             clicked => { root.launcher-clicked(); }
         }
 
-        // ---------- центр: воркспейсы ----------
+        // ---------- центр: воркспейсы (точки + активная «капсула», как в Monolith) ----------
         HorizontalLayout {
             horizontal-stretch: 1;
-            spacing: 4px;
+            spacing: 6px;
             alignment: center;
 
             for ws in root.ws-list : Rectangle {
-                width: 25px;
-                height: 25px;
-                border-radius: 13px;
+                width: ws == root.workspace ? 22px : 7px;
+                height: 7px;
+                border-radius: 4px;
                 background: ws == root.workspace
-                    ? @linear-gradient(135deg, #E05676 0%, #7A1F3D 100%)
-                    : (wp.has-hover ? Palette.card-hi : Palette.card);
-                border-width: 1px;
-                border-color: ws == root.workspace
-                    ? Palette.strong
-                    : (wp.has-hover ? Palette.accent : #451425);
-                animate background { duration: 180ms; easing: ease-out; }
-                animate border-color { duration: 180ms; easing: ease-out; }
-                Text {
-                    text: ws;
-                    color: ws == root.workspace ? Palette.strong : Palette.accent-hi;
-                    font-family: "DejaVu Sans Mono";
-                    font-size: 10px;
-                    font-weight: ws == root.workspace ? 700 : 600;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
+                    ? @linear-gradient(90deg, #E05676 0%, #D04D6D 100%)
+                    : (wp.has-hover ? Palette.accent : #4A1020);
+                animate width { duration: 200ms; easing: ease-out; }
+                animate background { duration: 200ms; easing: ease-out; }
                 wp := TouchArea {
                     clicked => { root.workspace-clicked(ws); }
                 }
