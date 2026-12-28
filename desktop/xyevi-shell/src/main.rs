@@ -23,6 +23,7 @@ fn main() -> Result<()> {
         "launcher" => run_launcher(),
         "dock" => run_dock(),
         "sidebar" => run_sidebar(),
+        "power" => run_power(),
         "info" => run_info(),
         "wallpaper" => run_wallpaper(),
         "demo" => run_demo(),
@@ -128,7 +129,7 @@ fn builtin_apps() -> Vec<AppDef> {
             subtitle: "Терминал".into(),
             glyph: ">_".into(),
             icon: "M 4 17 L 10 11 L 4 5 M 12 19 L 20 19".into(),
-            color: (168, 61, 90),
+            color: (200, 110, 70),
         },
         AppDef {
             id: "settings".into(),
@@ -136,7 +137,7 @@ fn builtin_apps() -> Vec<AppDef> {
             subtitle: "Оформление и поведение WM".into(),
             glyph: "S".into(),
             icon: "M 4 6 H 20 M 4 12 H 20 M 4 18 H 20 M 9 3 V 9 M 15 9 V 15 M 7 15 V 21".into(),
-            color: (122, 31, 61),
+            color: (130, 90, 190),
         },
         AppDef {
             id: "info".into(),
@@ -144,7 +145,7 @@ fn builtin_apps() -> Vec<AppDef> {
             subtitle: "Сводка axyevsi".into(),
             glyph: "i".into(),
             icon: "M 12 3 C 7 3 3 7 3 12 C 3 17 7 21 12 21 C 17 21 21 17 21 12 C 21 7 17 3 12 3 Z M 12 11 V 16 M 12 8 V 8.2".into(),
-            color: (217, 138, 155),
+            color: (80, 140, 200),
         },
         AppDef {
             id: "reload".into(),
@@ -152,7 +153,7 @@ fn builtin_apps() -> Vec<AppDef> {
             subtitle: "xyevi reload".into(),
             glyph: "R".into(),
             icon: "M 20 12 C 20 16.4 16.4 20 12 20 C 7.6 20 4 16.4 4 12 C 4 7.6 7.6 4 12 4 C 14.8 4 17.3 5.4 18.8 7.6 M 19 3 V 8 H 14".into(),
-            color: (74, 16, 32),
+            color: (170, 110, 70),
         },
     ];
     // .desktop-приложения из системы.
@@ -335,6 +336,7 @@ fn run_panel() -> Result<()> {
     ui.on_launcher_clicked(|| spawn_self("launcher"));
     ui.on_info_clicked(|| spawn_self("info"));
     ui.on_sidebar_clicked(|| spawn_self("sidebar"));
+    ui.on_power_clicked(|| spawn_self("power"));
     // Настройки.
     ui.on_settings_clicked(|| spawn_self("settings"));
 
@@ -378,6 +380,39 @@ fn run_demo2() -> Result<()> {
         spawn_self("sidebar");
     });
     run_panel()
+}
+
+fn run_power() -> Result<()> {
+    let ui = Power::new()?;
+    ui.on_dismiss(|| {
+        let _ = slint::quit_event_loop();
+    });
+    ui.on_action(|a| {
+        let s = a.to_string();
+        match s.as_str() {
+            "reboot" => {
+                let _ = std::process::Command::new("systemctl").arg("reboot").spawn();
+            }
+            "shutdown" => {
+                let _ = std::process::Command::new("systemctl").arg("poweroff").spawn();
+            }
+            _ => {}
+        }
+        let _ = slint::quit_event_loop();
+    });
+    let _ = ui.show();
+    {
+        let w = ui.as_weak();
+        let t = slint::Timer::default();
+        t.start(slint::TimerMode::SingleShot, Duration::from_millis(30), move || {
+            if let Some(ui) = w.upgrade() {
+                ui.set_anim(1.0);
+            }
+        });
+        std::mem::forget(t);
+    }
+    ui.run()?;
+    Ok(())
 }
 
 fn run_sidebar() -> Result<()> {
@@ -601,20 +636,20 @@ fn run_dock() -> Result<()> {
     Ok(())
 }
 
-fn app_visual(title: &str) -> (&'static str, (u8, u8, u8)) {
+fn app_visual(title: &str) -> (&'static str, (u8, u8, u8), (u8, u8, u8)) {
     let t = title.to_lowercase();
     if t.contains("xterm") || t.contains("fastfetch") || t.contains("терминал") || t.contains("bash") {
-        ("M 4 17 L 10 11 L 4 5 M 12 19 L 20 19", (168, 61, 90))
+        ("M 4 17 L 10 11 L 4 5 M 12 19 L 20 19", (224, 138, 76), (168, 61, 90))
     } else if t.contains("настрой") || t.contains("settings") {
-        ("M 4 6 H 20 M 4 12 H 20 M 4 18 H 20 M 9 3 V 9 M 15 9 V 15 M 7 15 V 21", (122, 31, 61))
+        ("M 4 6 H 20 M 4 12 H 20 M 4 18 H 20 M 9 3 V 9 M 15 9 V 15 M 7 15 V 21", (155, 107, 214), (91, 45, 142))
     } else if t.contains("лаунчер") || t.contains("launcher") || t.contains("приложен") {
-        ("M 11 4 C 6.58 4 3 7.58 3 12 C 3 16.42 6.58 20 11 20 C 15.42 20 19 16.42 19 12 C 19 7.58 15.42 4 11 4 Z M 16.5 16.5 L 21 21", (208, 77, 109))
+        ("M 11 4 C 6.58 4 3 7.58 3 12 C 3 16.42 6.58 20 11 20 C 15.42 20 19 16.42 19 12 C 19 7.58 15.42 4 11 4 Z M 16.5 16.5 L 21 21", (224, 86, 118), (122, 31, 61))
     } else if t.contains("систем") || t.contains("info") {
-        ("M 12 3 C 7 3 3 7 3 12 C 3 17 7 21 12 21 C 17 21 21 17 21 12 C 21 7 17 3 12 3 Z M 12 11 V 16 M 12 8 V 8.2", (217, 138, 155))
+        ("M 12 3 C 7 3 3 7 3 12 C 3 17 7 21 12 21 C 17 21 21 17 21 12 C 21 7 17 3 12 3 Z M 12 11 V 16 M 12 8 V 8.2", (111, 168, 220), (47, 94, 142))
     } else if t.contains("xyevi") || t.contains("shell") {
-        ("M 12 3 L 14.5 9.5 L 21 12 L 14.5 14.5 L 12 21 L 9.5 14.5 L 3 12 L 9.5 9.5 Z", (208, 77, 109))
+        ("M 12 3 L 14.5 9.5 L 21 12 L 14.5 14.5 L 12 21 L 9.5 14.5 L 3 12 L 9.5 9.5 Z", (217, 138, 155), (168, 61, 90))
     } else {
-        ("M 4 5 H 20 V 19 H 4 Z M 4 9 H 20", (168, 61, 90))
+        ("M 4 5 H 20 V 19 H 4 Z M 4 9 H 20", (190, 120, 150), (100, 40, 70))
     }
 }
 
@@ -629,13 +664,14 @@ fn refresh_dock(ui: &Dock) {
         .iter()
         .enumerate()
         .map(|(i, t)| {
-            let (icon, col) = app_visual(t);
+            let (icon, c1, c2) = app_visual(t);
             DockItem {
                 index: i as i32,
                 title: t.clone().into(),
                 glyph: "".into(),
                 icon: icon.into(),
-                accent: slint::Color::from_rgb_u8(col.0, col.1, col.2),
+                accent: slint::Color::from_rgb_u8(c1.0, c1.1, c1.2),
+                accent2: slint::Color::from_rgb_u8(c2.0, c2.1, c2.2),
                 focused: focused.as_deref() == Some(t.as_str()),
             }
         })

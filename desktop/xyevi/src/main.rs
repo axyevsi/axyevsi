@@ -231,15 +231,17 @@ impl Wm {
                 &ChangeWindowAttributesAux::new().event_mask(EventMask::NO_EVENT),
             );
             let g = self.conn.get_geometry(win)?.reply()?;
-            let h = if (18..=80).contains(&g.height) {
+            let w = (g.width as i32).clamp(600, sw - 20);
+            let h = if (24..=80).contains(&g.height) {
                 g.height as i32
             } else {
-                38
+                42
             };
+            let (x, y) = ((sw - w) / 2, 6);
             let aux = ConfigureWindowAux::new()
-                .x(0)
-                .y(0)
-                .width(sw as u32)
+                .x(x)
+                .y(y)
+                .width(w as u32)
                 .height(h as u32)
                 .border_width(0)
                 .stack_mode(StackMode::ABOVE);
@@ -248,12 +250,16 @@ impl Wm {
             if !self.docks.contains(&win) {
                 self.docks.push(win);
             }
-            self.top_inset = h;
+            self.top_inset = y + h + 6;
             self.arrange()?;
             self.conn.flush()?;
             return Ok(());
         }
-        if title == "xyevi-launcher" || title == "xyevi-info" || title == "xyevi-sidebar" {
+        if title == "xyevi-launcher"
+            || title == "xyevi-info"
+            || title == "xyevi-sidebar"
+            || title == "xyevi-power"
+        {
             let _ = self.conn.change_window_attributes(
                 win,
                 &ChangeWindowAttributesAux::new().event_mask(
@@ -265,7 +271,9 @@ impl Wm {
             let (x, y) = if title == "xyevi-launcher" {
                 (((sw - w) / 2 - 70).max(12), ((sh - h) / 2 - 46).max(48))
             } else if title == "xyevi-sidebar" {
-                ((sw - w - 14).max(8), (self.top_inset + 12).max(8))
+                ((sw - w - 20).max(8), (self.top_inset + 10).max(8))
+            } else if title == "xyevi-power" {
+                ((sw - w - 32).max(8), (self.top_inset + 4).max(8))
             } else {
                 ((sw - w - 28).max(8), (sh - h - 94).max(8))
             };
@@ -643,11 +651,14 @@ impl Wm {
         let is_t = |w: &Window, t: &str| self.window_title(*w).as_deref() == Some(t);
         let mut order: Vec<Window> = fl
             .iter()
-            .filter(|w| !is_t(w, "xyevi-info") && !is_t(w, "xyevi-sidebar"))
+            .filter(|w| {
+                !is_t(w, "xyevi-info") && !is_t(w, "xyevi-sidebar") && !is_t(w, "xyevi-power")
+            })
             .cloned()
             .collect();
         order.extend(fl.iter().filter(|w| is_t(w, "xyevi-info")).cloned());
         order.extend(fl.iter().filter(|w| is_t(w, "xyevi-sidebar")).cloned());
+        order.extend(fl.iter().filter(|w| is_t(w, "xyevi-power")).cloned());
         for w in order {
             let _ = self.conn.configure_window(
                 w,
@@ -655,16 +666,22 @@ impl Wm {
             );
         }
         for w in self.docks.clone() {
-            let _ = self.conn.configure_window(
-                w,
-                &ConfigureWindowAux::new()
-                    .x(0)
-                    .y(0)
-                    .width(screen.width_in_pixels as u32)
-                    .height(self.top_inset.max(1) as u32)
-                    .border_width(0)
-                    .stack_mode(StackMode::ABOVE),
-            );
+            if let Ok(cookie) = self.conn.get_geometry(w) {
+                if let Ok(g) = cookie.reply() {
+                    let dw = g.width as i32;
+                    let dh = g.height as i32;
+                    let _ = self.conn.configure_window(
+                        w,
+                        &ConfigureWindowAux::new()
+                            .x(((screen.width_in_pixels as i32 - dw) / 2).max(0))
+                            .y(6)
+                            .width(g.width as u32)
+                            .height(g.height as u32)
+                            .border_width(0)
+                            .stack_mode(StackMode::ABOVE),
+                    );
+                }
+            }
         }
         if let Some(w) = self.bottom_dock {
             if let Ok(cookie) = self.conn.get_geometry(w) {

@@ -10,6 +10,7 @@ export struct DockItem {
     glyph: string,
     icon: string,
     accent: color,
+    accent2: color,
     focused: bool,
 }
 
@@ -57,13 +58,11 @@ export component Dock inherits Window {
                 width: di.has-hover ? 54px : 46px;
                 height: di.has-hover ? 54px : 46px;
                 border-radius: di.has-hover ? 16px : 14px;
-                background: item.focused
-                    ? @linear-gradient(135deg, #D04D6D 0%, #7A1F3D 100%)
-                    : (di.has-hover ? Palette.card-hi : #2B0C16);
-                border-width: 1px;
+                background: @linear-gradient(135deg, item.accent 0%, item.accent2 100%);
+                border-width: item.focused ? 2px : 1px;
                 border-color: item.focused
                     ? Palette.strong
-                    : (di.has-hover ? Palette.accent : #451425);
+                    : (di.has-hover ? Palette.strong : #F2D9E033);
                 animate width { duration: 140ms; easing: ease-out; }
                 animate height { duration: 140ms; easing: ease-out; }
                 animate border-radius { duration: 140ms; easing: ease-out; }
@@ -93,7 +92,7 @@ export component Dock inherits Window {
                     width: 4px;
                     height: 4px;
                     border-radius: 2px;
-                    background: item.focused ? Palette.strong : Palette.accent-hi;
+                    background: Palette.strong;
                 }
 
                 di := TouchArea {
