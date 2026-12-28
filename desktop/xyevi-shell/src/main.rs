@@ -638,7 +638,12 @@ fn run_dock() -> Result<()> {
 
 fn app_visual(title: &str) -> (&'static str, (u8, u8, u8), (u8, u8, u8)) {
     let t = title.to_lowercase();
-    if t.contains("xterm") || t.contains("fastfetch") || t.contains("терминал") || t.contains("bash") {
+    if t.contains("xterm")
+        || t.contains("fastfetch")
+        || t.contains("терминал")
+        || t.contains("bash")
+        || t.contains("root@")
+    {
         ("M 4 17 L 10 11 L 4 5 M 12 19 L 20 19", (224, 138, 76), (168, 61, 90))
     } else if t.contains("настрой") || t.contains("settings") {
         ("M 4 6 H 20 M 4 12 H 20 M 4 18 H 20 M 9 3 V 9 M 15 9 V 15 M 7 15 V 21", (155, 107, 214), (91, 45, 142))

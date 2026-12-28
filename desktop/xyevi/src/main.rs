@@ -61,6 +61,14 @@ struct Wm {
     bottom_dock: Option<Window>,
     /// Высота нижней зарезервированной полосы под док.
     bottom_inset: i32,
+    /// Бесконечный 2D-холст (режим Canvas): мировые координаты окон, камера, зум.
+    canvas_pos: HashMap<Window, (i32, i32)>,
+    canvas_counter: usize,
+    camera_x: i32,
+    camera_y: i32,
+    canvas_zoom: f32,
+    canvas_init: bool,
+    overview_prev: Option<(i32, i32, f32)>,
 }
 
 impl Wm {
@@ -136,6 +144,13 @@ impl Wm {
             backgrounds: Vec::new(),
             bottom_dock: None,
             bottom_inset: 0,
+            canvas_pos: HashMap::new(),
+            canvas_counter: 0,
+            camera_x: 0,
+            camera_y: 0,
+            canvas_zoom: 1.0,
+            canvas_init: false,
+            overview_prev: None,
         };
         wm.rebuild_keymap()?;
         wm.grab_keys()?;
@@ -325,6 +340,7 @@ impl Wm {
         }
         self.floats.retain(|w| *w != win);
         self.backgrounds.retain(|w| *w != win);
+        self.canvas_pos.remove(&win);
         if self.bottom_dock == Some(win) {
             self.bottom_dock = None;
             self.bottom_inset = 0;
@@ -457,6 +473,42 @@ impl Wm {
     fn on_key(&mut self, e: KeyPressEvent) -> Result<()> {
         let state = e.state & KeyButMask::from(RELEVANT);
         let keycode = e.detail;
+        // Бесконечный холст: Super+стрелки/HJKL — панорама, +Shift — двигать окно,
+        // Super+= / Super+- — зум, Super+O — обзор всех окон.
+        if self.mode == Mode::Canvas {
+            let raw = u16::from(e.state);
+            let shift = (raw & XMOD_SHIFT) != 0;
+            let mod4 = (raw & XMOD_MOD4) != 0;
+            if mod4 {
+                let kc = |n: &str| self.name_to_keycode.get(n).copied().unwrap_or(0);
+                let left = keycode == kc("left") || keycode == kc("h");
+                let right = keycode == kc("right") || keycode == kc("l");
+                let up = keycode == kc("up") || keycode == kc("k");
+                let down = keycode == kc("down") || keycode == kc("j");
+                if left || right || up || down {
+                    let dx = if left { -1 } else if right { 1 } else { 0 };
+                    let dy = if up { -1 } else if down { 1 } else { 0 };
+                    if shift {
+                        self.move_focused_canvas(dx * 90, dy * 90);
+                    } else {
+                        self.pan_canvas(dx * 200, dy * 200);
+                    }
+                    return Ok(());
+                }
+                if keycode == kc("equal") || keycode == kc("plus") {
+                    self.zoom_canvas(1.12);
+                    return Ok(());
+                }
+                if keycode == kc("minus") {
+                    self.zoom_canvas(1.0 / 1.12);
+                    return Ok(());
+                }
+                if keycode == kc("o") {
+                    self.overview_canvas();
+                    return Ok(());
+                }
+            }
+        }
         let action = self
             .config
             .binds
@@ -607,13 +659,16 @@ impl Wm {
     // ---------- раскладка ----------
 
     fn arrange(&mut self) -> Result<()> {
-        let screen = &self.conn.setup().roots[self.screen_num];
+        let (sw, sh) = {
+            let s = &self.conn.setup().roots[self.screen_num];
+            (s.width_in_pixels, s.height_in_pixels)
+        };
         let inset = (self.top_inset.max(0) + self.bottom_inset.max(0)) as u16;
         let geom = Geometry {
             x: 0,
             y: self.top_inset,
-            width: screen.width_in_pixels,
-            height: screen.height_in_pixels.saturating_sub(inset),
+            width: sw,
+            height: sh.saturating_sub(inset),
         };
         let params = LayoutParams {
             gaps_inner: self.config.gaps_inner,
@@ -622,16 +677,44 @@ impl Wm {
             smart_gaps: self.config.smart_gaps,
         };
         let windows = self.workspaces[self.current_ws].clone();
-        let rects = layout::arrange(self.mode, &geom, windows.len(), &params);
         let bw = self.config.border;
-        for (win, r) in windows.iter().zip(rects.iter()) {
-            let aux = ConfigureWindowAux::new()
-                .x(r.x)
-                .y(r.y)
-                .width(r.w)
-                .height(r.h)
-                .border_width(bw);
-            self.conn.configure_window(*win, &aux)?;
+        if self.mode == Mode::Canvas {
+            // Бесконечный 2D-холст: мировые координаты окон + камера + зум.
+            let area_w = sw as i32;
+            let area_h = sh as i32 - self.top_inset - self.bottom_inset;
+            let base_w = ((area_w as f32) * 0.68).round().clamp(520.0, 900.0) as i32;
+            let base_h = ((area_h as f32) * 0.74).round().clamp(360.0, 580.0) as i32;
+            if !self.canvas_init && !windows.is_empty() {
+                self.camera_x = -((area_w - base_w) / 2);
+                self.camera_y = -((area_h - base_h) / 2);
+                self.canvas_init = true;
+            }
+            for win in &windows {
+                let pos = self.ensure_canvas_pos(*win, base_w, base_h);
+                let sx = ((pos.0 - self.camera_x) as f32 * self.canvas_zoom).round() as i32;
+                let sy = self.top_inset
+                    + ((pos.1 - self.camera_y) as f32 * self.canvas_zoom).round() as i32;
+                let ww = (base_w as f32 * self.canvas_zoom).round().max(120.0) as u32;
+                let hh = (base_h as f32 * self.canvas_zoom).round().max(90.0) as u32;
+                let aux = ConfigureWindowAux::new()
+                    .x(sx)
+                    .y(sy)
+                    .width(ww)
+                    .height(hh)
+                    .border_width(bw);
+                self.conn.configure_window(*win, &aux)?;
+            }
+        } else {
+            let rects = layout::arrange(self.mode, &geom, windows.len(), &params);
+            for (win, r) in windows.iter().zip(rects.iter()) {
+                let aux = ConfigureWindowAux::new()
+                    .x(r.x)
+                    .y(r.y)
+                    .width(r.w)
+                    .height(r.h)
+                    .border_width(bw);
+                self.conn.configure_window(*win, &aux)?;
+            }
         }
         // Обои — всегда в самом низу.
         for w in self.backgrounds.clone() {
@@ -640,8 +723,8 @@ impl Wm {
                 &ConfigureWindowAux::new()
                     .x(0)
                     .y(0)
-                    .width(screen.width_in_pixels as u32)
-                    .height(screen.height_in_pixels as u32)
+                    .width(sw as u32)
+                    .height(sh as u32)
                     .border_width(0)
                     .stack_mode(StackMode::BELOW),
             );
@@ -673,7 +756,7 @@ impl Wm {
                     let _ = self.conn.configure_window(
                         w,
                         &ConfigureWindowAux::new()
-                            .x(((screen.width_in_pixels as i32 - dw) / 2).max(0))
+                            .x(((sw as i32 - dw) / 2).max(0))
                             .y(6)
                             .width(g.width as u32)
                             .height(g.height as u32)
@@ -691,8 +774,8 @@ impl Wm {
                     let _ = self.conn.configure_window(
                         w,
                         &ConfigureWindowAux::new()
-                            .x((screen.width_in_pixels as i32 - dw) / 2)
-                            .y((screen.height_in_pixels as i32 - dh - 12).max(0))
+                            .x((sw as i32 - dw) / 2)
+                            .y((sh as i32 - dh - 12).max(0))
                             .width(g.width as u32)
                             .height(g.height as u32)
                             .border_width(0)
@@ -751,8 +834,112 @@ impl Wm {
                 );
             }
         }
+        // Клавиши бесконечного холста (Super + ...).
+        for name in [
+            "left", "right", "up", "down", "h", "j", "k", "l", "equal", "plus", "minus", "o",
+        ] {
+            if let Some(kc) = self.name_to_keycode.get(name).copied() {
+                for extra in lock_variants {
+                    let _ = self.conn.grab_key(
+                        false,
+                        root,
+                        x11rb::protocol::xproto::ModMask::from(XMOD_MOD4 | extra),
+                        kc,
+                        GrabMode::ASYNC,
+                        GrabMode::ASYNC,
+                    );
+                }
+            }
+        }
         self.conn.flush()?;
         Ok(())
+    }
+
+    // ---------- бесконечный холст (DriftWM-style) ----------
+
+    fn canvas_base_size(&self) -> (i32, i32) {
+        let s = &self.conn.setup().roots[self.screen_num];
+        let area_w = s.width_in_pixels as i32;
+        let area_h = s.height_in_pixels as i32 - self.top_inset - self.bottom_inset;
+        let bw = ((area_w as f32) * 0.68).round().clamp(520.0, 900.0) as i32;
+        let bh = ((area_h as f32) * 0.74).round().clamp(360.0, 580.0) as i32;
+        (bw, bh)
+    }
+
+    fn ensure_canvas_pos(&mut self, win: Window, base_w: i32, base_h: i32) -> (i32, i32) {
+        if let Some(p) = self.canvas_pos.get(&win) {
+            return *p;
+        }
+        let p = spiral_pos(self.canvas_counter, base_w + 48, base_h + 48);
+        self.canvas_counter += 1;
+        self.canvas_pos.insert(win, p);
+        p
+    }
+
+    fn pan_canvas(&mut self, dx: i32, dy: i32) {
+        self.camera_x += dx;
+        self.camera_y += dy;
+        self.overview_prev = None;
+        let _ = self.arrange();
+    }
+
+    fn move_focused_canvas(&mut self, dx: i32, dy: i32) {
+        if let Some(w) = self.focused {
+            let (bw, bh) = self.canvas_base_size();
+            let p = self.ensure_canvas_pos(w, bw, bh);
+            self.canvas_pos.insert(w, (p.0 + dx, p.1 + dy));
+            self.overview_prev = None;
+            let _ = self.arrange();
+        }
+    }
+
+    fn zoom_canvas(&mut self, factor: f32) {
+        self.canvas_zoom = (self.canvas_zoom * factor).clamp(0.25, 1.6);
+        self.overview_prev = None;
+        let _ = self.arrange();
+    }
+
+    fn overview_canvas(&mut self) {
+        if let Some((cx, cy, z)) = self.overview_prev.take() {
+            self.camera_x = cx;
+            self.camera_y = cy;
+            self.canvas_zoom = z;
+            let _ = self.arrange();
+            return;
+        }
+        let ws = self.workspaces[self.current_ws].clone();
+        if ws.is_empty() {
+            return;
+        }
+        let (bw, bh) = self.canvas_base_size();
+        let (sw, sh) = {
+            let s = &self.conn.setup().roots[self.screen_num];
+            (s.width_in_pixels as i32, s.height_in_pixels as i32)
+        };
+        let area_w = sw;
+        let area_h = (sh - self.top_inset - self.bottom_inset).max(100);
+        let mut minx = i32::MAX;
+        let mut miny = i32::MAX;
+        let mut maxx = i32::MIN;
+        let mut maxy = i32::MIN;
+        for w in ws {
+            let p = self.ensure_canvas_pos(w, bw, bh);
+            minx = minx.min(p.0);
+            miny = miny.min(p.1);
+            maxx = maxx.max(p.0 + bw);
+            maxy = maxy.max(p.1 + bh);
+        }
+        let bbox_w = (maxx - minx).max(1) as f32;
+        let bbox_h = (maxy - miny).max(1) as f32;
+        let z = ((area_w as f32 - 80.0) / bbox_w)
+            .min((area_h as f32 - 80.0) / bbox_h)
+            .min(1.0)
+            .clamp(0.25, 1.0);
+        self.overview_prev = Some((self.camera_x, self.camera_y, self.canvas_zoom));
+        self.canvas_zoom = z;
+        self.camera_x = minx - (((area_w as f32 / z) - bbox_w) / 2.0).round() as i32;
+        self.camera_y = miny - (((area_h as f32 / z) - bbox_h) / 2.0).round() as i32;
+        let _ = self.arrange();
     }
 
     // ---------- статус ----------
@@ -797,6 +984,33 @@ impl Wm {
 
 fn lc(s: &str) -> String {
     s.to_ascii_lowercase()
+}
+
+/// Позиция i-го окна на бесконечном холсте (спираль вокруг начала координат).
+fn spiral_pos(i: usize, step_x: i32, step_y: i32) -> (i32, i32) {
+    let mut x = 0i32;
+    let mut y = 0i32;
+    let mut dx = 1i32;
+    let mut dy = 0i32;
+    let mut seg = 1usize;
+    let mut k = 0usize;
+    let mut count = 0usize;
+    while count < i {
+        x += dx;
+        y += dy;
+        count += 1;
+        k += 1;
+        if k == seg {
+            k = 0;
+            let tmp = dx;
+            dx = -dy;
+            dy = tmp;
+            if dy == 0 {
+                seg += 1;
+            }
+        }
+    }
+    (x * step_x, y * step_y)
 }
 
 /// Требуемые xproto-биты модификаторов для привязки.

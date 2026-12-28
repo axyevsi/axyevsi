@@ -1,5 +1,5 @@
 // Конфиг xyevi для live-сессии axyevsi.
-mode "tiling"
+mode "canvas"
 
 gaps {
     inner 8
