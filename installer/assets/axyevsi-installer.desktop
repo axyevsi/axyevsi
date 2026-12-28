@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Установка axyevsi
+Comment=Установить axyevsi Linux на компьютер
+Exec=axyevsi-installer gui --real
+Icon=axyevsi
+Terminal=false
+Categories=System;

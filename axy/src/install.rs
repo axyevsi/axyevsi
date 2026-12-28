@@ -79,8 +79,19 @@ fn copy_tree(src: &Path, dst: &Path) -> Result<()> {
                 if let Some(parent) = target.parent() {
                     std::fs::create_dir_all(parent)?;
                 }
-                let _ = std::fs::remove_file(&target);
                 let link = std::fs::read_link(&path)?;
+                if target.is_dir() {
+                    // usrmerge: каталог (usr/sbin, usr/lib64), созданный предыдущими
+                    // пакетами, заменяем симлинком, перенося содержимое в цель ссылки.
+                    if let Some(parent) = target.parent() {
+                        let resolved = parent.join(&link);
+                        std::fs::create_dir_all(&resolved)?;
+                        copy_tree(&target, &resolved)?;
+                    }
+                    std::fs::remove_dir_all(&target)?;
+                } else {
+                    let _ = std::fs::remove_file(&target);
+                }
                 symlink(link, &target)?;
             }
             #[cfg(not(unix))]

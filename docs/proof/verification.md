@@ -270,23 +270,119 @@ systemd-юнит `xyevi-session.service` (`/usr/bin/xyevi-session-launch`,
   `#D98A9B` показывают обои вокруг окна.
 - Демо-режим для скриншотов: параметр ядра `axy.demo=1` (`SLINT_BACKEND=winit-software`).
 
-## 6. Что отложено (следующий этап)
+## 6. Установщик v0.2.0: ISO → установка на диск → axyevsi
 
-- **Установщик**: для сессий Hyprland/Niri/vxwm/XFCE в репозитории пока нет
-  самих пакетов этих DE (есть X-база и `xyevi`/`xyevi-shell`).
-- **Публикация обновлений**: ISO и пакеты опубликованы в GitHub-релизах
-  `axyevsi/axyevsi` (дистрибутив) и `axyevsi/axyevsi-repo` (репозиторий `axy`).
-- Косметика (не блокирует): предупреждение
-  `libncursesw.so.6: no version information available` (ncurses собран без
-  version-tag); в минимальном наборе нет `awk`/`gawk`, `procps-ng`.
+Релиз **v0.2.0 (wine)**: live-ISO (2 034 827 264 байт, SHA-256
+`aaa64eb60341d7dc020c045c9ecb8afeafac6605484147d6d77dd5101f25a757`)
+загружается **сразу в графический установщик на весь экран** — без рабочего
+стола, панели, дока и терминала. В меню загрузчика:
+
+- **«Установка axyevsi»** (по умолчанию) — Xorg + `xyevi` (tiling) + обои +
+  `axyevsi-installer gui --real`; реальный режим включён, переключателем можно
+  выключить (демо без изменения диска);
+- **«axyevsi live (рабочий стол)»** — обычный live-десктоп xyevi;
+- **«axyevsi live (safe mode)»** — `nomodeset`.
+
+### Репозиторий `axy`: 441 пакет
+
+К 409 пакетам v13 добавлены `grub`, `efibootmgr`, `dosfstools`, `xfsprogs`,
+`btrfs-progs`, `sudo`, `parted`, `arch-install-scripts`, `dracut`, `cpio`,
+`systemd-sysvcompat` и собственный пакет **`axyevsi-session` 0.2.0**
+(`/usr/bin/axyevsi-session`, systemd-юнит `axyevsi-session.service`,
+`/etc/X11/xorg.conf`, `/etc/axyevsi/session`). Устаревшие базовые пакеты
+собственной сборки заменены актуальными версиями Arch: `glibc 2.44`,
+`systemd 263`, `bash 5.3`, `coreutils 9.12`, `util-linux 2.42`, `kmod 34.4`,
+`ncurses 6.6`, `readline 8.3`, `sqlite 3.55`, `zlib 1.4` — теперь целевая
+система и наши бинарники (`axy`, `xyevi`, `xyevi-shell`, установщик) работают
+с одной glibc. В `axy` исправлена установка usrmerge-симлинков (`usr/sbin`,
+`usr/lib64`): каталог, созданный предыдущими пакетами, переносится в цель
+ссылки и заменяется симлинком. Цикл `gdk-pixbuf2 → glycin → librsvg` разорван
+(у `gdk-pixbuf2` убрана необязательная runtime-зависимость `glycin`).
+
+### Реальная установка на диск (`RealSystem`)
+
+- **Разметка GPT**: BIOS — `bios_grub` 2 MiB + swap 4 GiB + root (остальное);
+  UEFI — ESP 512 MiB FAT32 + swap + root. `wipefs`, `parted`, `mkswap`/`swapon`,
+  `mkfs.ext4` / `mkfs.xfs` / `mkfs.btrfs`.
+- **Пакеты**: `AXY_ROOT=/mnt/axyevsi AXY_REPOS=file:///run/initramfs/live/repo axy
+  install ...` — офлайн-репозиторий (441 пакет) лежит прямо на ISO; если его нет
+  — используется GitHub-релиз. Базовый набор: glibc, systemd, linux 7.3.11,
+  axy, bash, coreutils, util-linux, kmod, filesystem, shadow, sudo, grub,
+  efibootmgr, dosfstools, e2fsprogs, xfsprogs, btrfs-progs, dracut,
+  systemd-sysvcompat, axyevsi-session + выбранное окружение (xyevi / Hyprland /
+  Niri / XFCE) + доп. наборы.
+- **Настройка в chroot** (bind `/dev`, `/proc`, `/sys`, `/run`, `/dev/pts`):
+  `locale-gen`, `ldconfig`, `dracut --force --kver 7.3.11-axyevsi
+  /boot/initramfs-7.3.11-axyevsi.img`, группы `users/wheel/video/audio/render/input`,
+  `useradd` + `chpasswd`, `sudoers.d/10-wheel`, hostname/hosts/locale/vconsole/
+  localtime, `/etc/axyevsi/session`, `default.target → graphical.target`,
+  включение `axyevsi-session.service`, маскирование `getty@tty1`, `machine-id`.
+- **Загрузчик**: `grub-install --target=i386-pc` (BIOS) или
+  `--target=x86_64-efi --efi-directory=/boot/efi` (UEFI), `grub-mkconfig`.
+- **Финал**: `genfstab -U → /etc/fstab`, `sync`, `umount -R /mnt/axyevsi`,
+  `swapoff -a`.
+- В GUI после 100% в реальном режиме кнопка **«Перезагрузить»**
+  (`systemctl reboot`), в демо-режиме — «Готово».
+
+### Сквозные проверки в QEMU
+
+1. **CLI-установка** (тестовый ISO с `axy.autotest=1`):
+   `axyevsi-installer install --real --disk /dev/vda --de xyevi --fs ext4
+   --user user --password axyevsi --repo file:///run/initramfs/live/repo` →
+   `Done. 175 package(s) installed.`, `dracut`, `grub-install` (i386-pc, GPT
+   bios_grub), `grub-mkconfig` (нашёл `vmlinuz-7.3.11-axyevsi` и initramfs),
+   `genfstab`, `== готово ==`, **`AUTOTEST_RC=0`**. Загрузка этого же диска
+   (`-boot c`, virtio, BIOS) → systemd → `axyevsi-session` → рабочий стол
+   **xyevi + xyevi-shell** (панель, док, обои).
+
+   ![Установленная axyevsi загрузилась с диска (CLI-установка)](installed-desktop.png)
+
+2. **Полная GUI-установка финального ISO** (QEMU 1280×800, virtio-диск 20 GiB,
+   мышь USB-tablet через QMP): шаги 1–5, пароль, «Начать установку» →
+   прогресс 70% / 84% → **100%** («Установка завершена») и кнопка
+   **«Перезагрузить»** (`systemctl reboot`). Затем этот же диск запущен
+   отдельно (`-boot c`) → загрузка с диска → рабочий стол axyevsi.
+
+| Шаг 1: приветствие (реальный режим) | Шаг 2: диск /dev/vda, ext4 | Шаг 3: окружение |
+|---|---|---|
+| ![Шаг 1](installer-v020-step1.png) | ![Шаг 2](installer-v020-step2.png) | ![Шаг 3](installer-v020-step3.png) |
+
+| Шаг 4: система и доп. компоненты | Шаг 5: к установке | Прогресс установки |
+|---|---|---|
+| ![Шаг 4](installer-v020-step4.png) | ![Шаг 5](installer-v020-step5.png) | ![Прогресс](installer-v020-progress.png) |
+
+![Установка завершена — кнопка «Перезагрузить»](installer-v020-done.png)
+
+![Рабочий стол axyevsi после перезагрузки в установленную систему](installed-desktop-reboot.png)
+
+### Что отложено / ограничения
+
+- **UEFI-загрузка** реализована (GPT ESP + `grub-install x86_64-efi`), но
+  сквозной прогон выполнялся в QEMU с BIOS (SeaBIOS); UEFI/OVMF не проверялся.
+- **Графические сессии Hyprland / Niri / XFCE** устанавливаются через `axy`
+  (пакеты и зависимости проверены), но автозапуск на установленной системе
+  сквозным прогоном проверен для **xyevi**; для Wayland-композиторов может
+  потребоваться настройка окружения (dbus/seatd).
+- Автозапуск сессии выполняется от root (как в live-ISO); пользователь из
+  установщика создаётся с группами wheel/video/audio/render/input и sudo.
+- **vxwm** в списке нет: пакета и исходников не существует; предлагаются
+  xyevi, Hyprland, Niri, XFCE.
+
+### Поддержка и сотрудничество
+
+Проект открыт для помощи, идей и сотрудничества.
+
+- Почта: ms.trodware@gmail.com
+- Telegram: https://t.me/axyevsi
 
 ## 7. Вывод
 
-Пакетный разрыв закрыт: минимальный набор из **14 пакетов** (база + util-linux +
-kmod + systemd + лёгкий Rust-DE) собирается нашими рецептами, ставится нашим
-`axy` и **грузится в рабочую систему на собственном ядре**. Сверх этого
-подтверждена **полноценная графическая сессия X11** — сначала в QEMU на
-проверочном образе, затем в **загрузочном live-ISO**: Xorg + `xyevi` +
-`xyevi-shell` + `xterm` с `fastfetch`. Это подтверждает уровень L3: свой
-пакетный менеджер, свой репозиторий, свои рецепты, свой установщик,
-собственное ядро и своя графика.
+axyevsi прошёл путь от набора пакетов до **устанавливаемого дистрибутива**:
+live-ISO загружается в собственный графический установщик, установщик
+размечает диск, ставит 175+ пакетов через собственный `axy`, генерирует
+initramfs и GRUB, а после перезагрузки компьютер грузится с диска в
+установленную **axyevsi** с рабочим столом **xyevi + xyevi-shell** на
+собственном ядре `7.3.11-axyevsi`. В репозитории **441 пакет** (Hyprland,
+Niri, XFCE, xyevi, Xorg, ядро, загрузчик, наборы приложений). Это подтверждает
+уровень L3: свой пакетный менеджер, свой репозиторий, свои рецепты, свой
+установщик, собственное ядро и своя графика.

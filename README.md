@@ -54,13 +54,41 @@ axy remove foo
 - [x] **Фаза 2** — `axybuild` (сборочный движок рецептов), 10 рецептов базовых
       пакетов (glibc, bash, coreutils, systemd, …), `bootstrap/` для сборки
       базовой системы в chroot через собственный `axy`.
-- [x] **Фаза 3** — установщик (`axyevsi-installer`): TUI-визард (ratatui), выбор DE
-      (Hyprland/Niri/vxwm/XFCE/xyevi), разметка диска, bootstrap, `Install`-трейт
-      с `RealSystem`/`DryRun`.
+- [x] **Фаза 3** — установщик (`axyevsi-installer`): графический мастер на Slint
+      (5 шагов: приветствие → диск/ФС → окружение → система → установка) и TUI-визард
+      (ratatui); выбор окружения (xyevi/Hyprland/Niri/XFCE), реальная установка на
+      диск: GPT (BIOS bios_grub / UEFI ESP) + swap + root (ext4/XFS/BTRFS), установка
+      175+ пакетов через `axy`, `dracut`-initramfs, GRUB (BIOS/UEFI), `fstab`,
+      пользователь, локаль, часовой пояс, автозапуск графической сессии.
 - [x] **Фаза 4** — `xyevi` WM (три режима: оконник/2D-канвас/Niri-scroll) + `xyevi-shell`
       (панель и настройки на Slint, IPC по сокету, KDL-конфиг).
 - [x] **Фаза 5** — `axyiso`: сборка ISO (встроенный генератор ISO 9660 + El Torito на Rust,
       либо гибридный BIOS+UEFI через xorriso), конвейер rootfs→squashfs→live→grub→ISO.
+- [x] **Фаза 6 (v0.2.0)** — live-ISO грузится сразу в графический установщик на весь экран;
+      реальная установка на диск → перезагрузка → установленная axyevsi с xyevi + xyevi-shell.
+      Репозиторий `axy`: 441 пакет (офлайн-репозиторий встроен в ISO).
+
+## Установка axyevsi 0.2.0
+
+1. Скачайте `axyevsi-0.2.0-live.iso` из релиза
+   [v0.2.0](https://github.com/axyevsi/axyevsi/releases/tag/v0.2.0) и запишите
+   на флешку (`dd`/Rufus/Etcher) или подключите как CD-ROM в QEMU/VirtualBox.
+2. Загрузитесь с носителя — откроется установщик на весь экран (пункт меню
+   «Установка axyevsi»; «axyevsi live (рабочий стол)» — демо-режим без установки).
+3. Выберите диск (данные на нём будут удалены), ФС (ext4/XFS/BTRFS), окружение
+   (xyevi / Hyprland / Niri / XFCE), заполните имя компьютера, пользователя, пароль,
+   при желании отметьте дополнительные наборы и нажмите «К установке» → «Начать установку».
+4. Дождитесь 100% и нажмите «Перезагрузить» — компьютер загрузится с диска в
+   установленную axyevsi.
+
+Подробный отчёт о проверке — [`docs/proof/verification.md`](docs/proof/verification.md).
+
+## Поддержка и сотрудничество
+
+Проект открыт для помощи, идей и сотрудничества — буду рад контрибьюторам и партнёрам.
+
+- Почта: ms.trodware@gmail.com
+- Telegram: https://t.me/axyevsi
 
 ## Сборка ISO (`axyiso`)
 

@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "axyevsi system installer (TUI)"
+description = "axyevsi system installer (TUI + graphical Slint wizard)"
 
 [[bin]]
 name = "axyevsi-installer"
@@ -16,3 +16,7 @@ serde = { version = "1", features = ["derive"] }
 anyhow = "1"
 ratatui = "0.28"
 crossterm = "0.28"
+slint = "1.19"
+
+[build-dependencies]
+slint-build = "1.19"

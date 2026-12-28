@@ -284,7 +284,7 @@ fn run_installation(app: &mut App) -> Result<()> {
 
     let mut sys: Box<dyn Installer> = if app.real {
         Box::new(RealSystem::new(
-            std::env::var("AXY_REPOS").unwrap_or_else(|_| "https://repo.axyevsi.org/x86_64".into()),
+            std::env::var("AXY_REPOS").unwrap_or_else(|_| crate::system::default_repo()),
             false,
         ))
     } else {

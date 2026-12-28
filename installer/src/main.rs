@@ -4,6 +4,7 @@
 //! неинтерактивные подкоманды для отладки/скриптов и автоматизации.
 
 mod desktops;
+mod gui;
 mod system;
 mod tui;
 
@@ -23,6 +24,12 @@ struct Cli {
 enum Cmd {
     /// Запустить интерактивный TUI-мастер.
     Tui {
+        /// Выполнять реальные операции на диске (нужен root). По умолчанию dry-run.
+        #[arg(long)]
+        real: bool,
+    },
+    /// Запустить графический мастер установки (Slint, X11/Wayland).
+    Gui {
         /// Выполнять реальные операции на диске (нужен root). По умолчанию dry-run.
         #[arg(long)]
         real: bool,
@@ -73,8 +80,8 @@ struct InstallArgs {
     /// Раскладка клавиатуры (us, ru).
     #[arg(long)]
     keymap: Option<String>,
-    /// Репозиторий axy для установки пакетов.
-    #[arg(long, default_value = "https://repo.axyevsi.org/x86_64")]
+    /// Репозиторий axy для установки пакетов (по умолчанию — локальный на ISO или GitHub-релиз).
+    #[arg(long, default_value = "")]
     repo: String,
     /// Выполнять реальные операции (нужен root). Иначе dry-run.
     #[arg(long)]
@@ -91,6 +98,7 @@ fn main() -> Result<()> {
             };
             tui::run(real)
         }
+        Some(Cmd::Gui { real }) => gui::run(real),
         Some(Cmd::Desktops) => {
             println!("{:<10} {:<11} {}", "ID", "ТИП", "ОПИСАНИЕ");
             for d in desktops::desktops() {
@@ -133,6 +141,7 @@ fn run_install(args: InstallArgs) -> Result<()> {
         timezone: args.timezone.unwrap_or_else(|| "UTC".into()),
         locale: args.locale.unwrap_or_else(|| "en_US.UTF-8".into()),
         keymap: args.keymap.unwrap_or_else(|| "us".into()),
+        desktop: entry.id.clone(),
     };
     let password = args.password.unwrap_or_default();
 

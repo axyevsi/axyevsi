@@ -1,0 +1,1106 @@
+// Графический установщик axyevsi (Slint, тема wine).
+// Шаги: приветствие → диск → окружение → система и компоненты → установка.
+import "fonts/InfinixDisplay-Regular.ttf";
+import { ScrollView } from "std-widgets.slint";
+
+export global Palette {
+    out property <color> bg: #240A12;
+    out property <color> card: #2B0C16;
+    out property <color> card-hi: #361220;
+    out property <color> surface: #4A1020;
+    out property <color> primary: #7A1F3D;
+    out property <color> accent: #A83D5A;
+    out property <color> accent-hi: #D98A9B;
+    out property <color> strong: #F2D9E0;
+    out property <color> muted: #8A6A72;
+    out property <color> fg: #D98A9B;
+    out property <color> logo: #D04D6D;
+    out property <color> good: #8FD3A8;
+}
+
+export struct DiskItem {
+    id: string,
+    title: string,
+    size: string,
+    model: string,
+    selected: bool,
+}
+
+export struct DesktopItem {
+    id: string,
+    name: string,
+    kind: string,
+    summary: string,
+    packages: int,
+    icon: string,
+    selected: bool,
+}
+
+export struct ExtraItem {
+    id: string,
+    name: string,
+    hint: string,
+    checked: bool,
+}
+
+export global InstallerState {
+    in-out property <int> step: 0;
+    in-out property <bool> real-mode: false;
+    in-out property <bool> real-allowed: false;
+    in-out property <string> disk: "";
+    in-out property <string> disk-fs: "ext4";
+    in-out property <string> de: "xyevi";
+    in-out property <string> de-name: "xyevi";
+    in-out property <string> hostname: "axyevsi";
+    in-out property <string> username: "user";
+    in-out property <string> password: "";
+    in-out property <string> timezone: "Europe/Moscow";
+    in-out property <string> locale: "ru_RU.UTF-8";
+    in-out property <string> keymap: "us";
+    in-out property <int> package-count: 0;
+    in-out property <bool> installing: false;
+    in-out property <bool> done: false;
+    in-out property <bool> failed: false;
+    in-out property <float> progress: 0.0;
+    in-out property <string> progress-pct: "0%";
+    in-out property <string> status: "";
+    in-out property <string> log: "";
+
+    callback next-step();
+    callback prev-step();
+    callback goto-step(int);
+    callback start-install();
+    callback reboot();
+    callback finish();
+    callback select-disk(string);
+    callback select-de(string);
+    callback toggle-extra(string);
+    callback set-fs(string);
+    callback toggle-real();
+}
+
+export component VIcon inherits Path {
+    in property <length> sz: 16px;
+    in property <brush> tint: #D98A9B;
+    in property <string> d: "";
+    width: root.sz;
+    height: root.sz;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: root.d;
+    fill: #00000000;
+    stroke: root.tint;
+    stroke-width: 2px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
+component FIcon inherits Path {
+    in property <length> sz: 16px;
+    in property <brush> tint: #F2D9E0;
+    in property <string> d: "";
+    width: root.sz;
+    height: root.sz;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: root.d;
+    fill: root.tint;
+    stroke-width: 0px;
+}
+
+// Иконка в фирменной градиентной плитке.
+component IconTile inherits Rectangle {
+    in property <string> icon: "";
+    in property <length> sz: 30px;
+    width: root.sz;
+    height: root.sz;
+    border-radius: root.sz * 0.3;
+    background: @linear-gradient(135deg, #C24D70 0%, #A83D5A 45%, #5E1A33 100%);
+    border-width: 1px;
+    border-color: #D98A9B99;
+    VIcon {
+        x: (parent.width - root.sz * 0.56) / 2;
+        y: (parent.height - root.sz * 0.56) / 2;
+        sz: root.sz * 0.56;
+        tint: Palette.strong;
+        d: root.icon;
+    }
+}
+
+component PrimaryBtn inherits Rectangle {
+    in property <string> text: "";
+    in property <string> icon: "";
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 38px;
+    min-width: 128px;
+    border-radius: 11px;
+    border-width: 1px;
+    border-color: root.enabled ? Palette.logo : #5A3A44;
+    background: root.enabled
+        ? (ta.has-hover
+            ? @linear-gradient(135deg, #D66A8A 0%, #8E2648 55%, #5E1830 100%)
+            : @linear-gradient(135deg, #B3456A 0%, #7A1F3D 55%, #551428 100%))
+        : #33202A;
+    animate background { duration: 140ms; easing: ease-out; }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        alignment: center;
+        cross-axis-alignment: center;
+        if root.icon != "" : VIcon { sz: 15px; tint: root.enabled ? Palette.strong : Palette.muted; d: root.icon; }
+        Text {
+            text: root.text;
+            color: root.enabled ? Palette.strong : Palette.muted;
+            font-size: 13px;
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+    ta := TouchArea { clicked => { if (root.enabled) { root.clicked(); } } }
+}
+
+component GhostBtn inherits Rectangle {
+    in property <string> text: "";
+    in property <string> icon: "";
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 38px;
+    min-width: 112px;
+    border-radius: 11px;
+    border-width: 1px;
+    border-color: ta.has-hover ? Palette.accent : #4E152B;
+    background: ta.has-hover ? Palette.surface : @linear-gradient(160deg, #3A1424 0%, #2A0E1A 100%);
+    animate background { duration: 140ms; easing: ease-out; }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 7px;
+        alignment: center;
+        cross-axis-alignment: center;
+        if root.icon != "" : VIcon { sz: 14px; tint: Palette.accent-hi; d: root.icon; }
+        Text {
+            text: root.text;
+            color: Palette.accent-hi;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+    ta := TouchArea { clicked => { if (root.enabled) { root.clicked(); } } }
+}
+
+component SectionTitle inherits HorizontalLayout {
+    in property <string> title: "";
+    in property <string> icon: "";
+    height: 24px;
+    spacing: 8px;
+    alignment: start;
+    cross-axis-alignment: center;
+    VIcon { sz: 15px; tint: Palette.logo; d: root.icon; }
+    Text {
+        text: root.title;
+        color: Palette.strong;
+        font-size: 14px;
+        font-weight: 700;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+    }
+}
+
+component Field inherits VerticalLayout {
+    in property <string> label: "";
+    in property <string> placeholder: "";
+    in-out property <string> value;
+    in property <bool> secret: false;
+    spacing: 4px;
+    Text {
+        text: root.label;
+        color: Palette.accent-hi;
+        font-size: 11px;
+        font-weight: 600;
+        horizontal-alignment: left;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        height: 36px;
+        border-radius: 10px;
+        background: #1C0713;
+        border-width: 1px;
+        border-color: ti.has-focus ? Palette.accent : #4E152B;
+        animate border-color { duration: 120ms; }
+        ti := TextInput {
+            x: 10px;
+            y: 0;
+            width: parent.width - 20px;
+            height: parent.height;
+            text <=> root.value;
+            color: Palette.strong;
+            font-size: 11px;
+            vertical-alignment: center;
+            horizontal-alignment: left;
+            input-type: root.secret ? password : text;
+        }
+    }
+}
+
+component FeatureCard inherits Rectangle {
+    in property <string> icon: "";
+    in property <string> title: "";
+    in property <string> sub: "";
+    width: 170px;
+    height: 78px;
+    border-radius: 13px;
+    background: #2B0C16;
+    border-width: 1px;
+    border-color: #4E152B;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 3px;
+        alignment: center;
+        cross-axis-alignment: center;
+        VIcon { sz: 20px; tint: Palette.logo; d: root.icon; }
+        Text { text: root.title; color: Palette.strong; font-size: 12px; font-weight: 700; }
+        Text { text: root.sub; color: Palette.accent-hi; font-size: 10px; }
+    }
+}
+
+component InfoChip inherits Rectangle {
+    in property <string> k: "";
+    in property <string> v: "";
+    horizontal-stretch: 1;
+    height: 58px;
+    border-radius: 12px;
+    background: Palette.card;
+    border-width: 1px;
+    border-color: #4E152B;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 2px;
+        alignment: center;
+        cross-axis-alignment: start;
+        Text { text: root.k; color: Palette.muted; font-size: 10px; horizontal-alignment: left; }
+        Text { text: root.v; color: Palette.strong; font-size: 12px; font-weight: 700; horizontal-alignment: left; overflow: elide; }
+    }
+}
+
+component CheckBoxX inherits Rectangle {
+    in property <bool> checked: false;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: root.checked ? @linear-gradient(135deg, #C9577A 0%, #7A1F3D 100%) : #1C0713;
+    border-width: 1px;
+    border-color: root.checked ? Palette.logo : #5A2438;
+    VIcon {
+        x: 2px;
+        y: 2px;
+        sz: 16px;
+        tint: Palette.strong;
+        d: "M 5 12 L 10 17 L 19 7";
+        visible: root.checked;
+    }
+}
+
+component Badge inherits Rectangle {
+    in property <string> text: "";
+    in property <bool> active: false;
+    height: 22px;
+    border-radius: 11px;
+    background: root.active ? #5A1830 : #35111F;
+    border-width: 1px;
+    border-color: root.active ? Palette.accent : #4E152B;
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        alignment: center;
+        cross-axis-alignment: center;
+        Text {
+            text: root.text;
+            color: root.active ? Palette.strong : Palette.accent-hi;
+            font-size: 10px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component InstallerWindow inherits Window {
+    title: "Установка axyevsi";
+    default-font-family: "Infinix Display";
+    background: Palette.bg;
+
+    in property <[DiskItem]> disks;
+    in property <[DesktopItem]> desktops;
+    in property <[ExtraItem]> extras;
+    in property <image> logo;
+
+    callback next-step();
+    callback prev-step();
+    callback goto-step(int);
+    callback start-install();
+    callback reboot();
+    callback finish();
+    callback select-disk(string);
+    callback select-de(string);
+    callback toggle-extra(string);
+    callback set-fs(string);
+    callback toggle-real();
+
+    property <[string]> step-names: ["Добро пожаловать", "Выбор диска", "Рабочий стол", "Система", "Установка"];
+    property <[string]> step-subs: [
+        "Установка axyevsi Linux на компьютер",
+        "Куда установить систему и как разметить накопитель",
+        "Выберите окружение рабочего стола или оконный менеджер",
+        "Имя компьютера, пользователь и дополнительные компоненты",
+        "Проверьте параметры и запустите установку",
+    ];
+    property <[string]> step-icons: [
+        "M 12 3 L 14.5 9.5 L 21 12 L 14.5 14.5 L 12 21 L 9.5 14.5 L 3 12 L 9.5 9.5 Z",
+        "M 4 6 H 20 V 18 H 4 Z M 4 10 H 20 M 8 14 H 8.01 M 11 14 H 11.01",
+        "M 3 4 H 21 V 20 H 3 Z M 3 9 H 21 M 9 9 V 20",
+        "M 12 4 C 9 4 7 6 7 9 C 7 12 9 14 12 14 C 15 14 17 12 17 9 C 17 6 15 4 12 4 Z M 4 20 C 4 16 7.5 15 12 15 C 16.5 15 20 16 20 20",
+        "M 12 3 V 11 M 12 15 V 15.2 M 4 12 C 4 7.6 7.6 4 12 4 C 16.4 4 20 7.6 20 12 C 20 16.4 16.4 20 12 20 C 7.6 20 4 16.4 4 12 Z",
+    ];
+
+    HorizontalLayout {
+        spacing: 0;
+
+        // ================= боковая панель шагов =================
+        Rectangle {
+            width: 288px;
+            background: @linear-gradient(180deg, #2E0E1A 0%, #1F0811 100%);
+            border-width: 1px;
+            border-color: #451425;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 6px;
+
+                // логотип и название
+                HorizontalLayout {
+                    height: 54px;
+                    spacing: 10px;
+                    alignment: start;
+                    cross-axis-alignment: center;
+                    Image {
+                        source: root.logo;
+                        width: 42px;
+                        height: 42px;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        cross-axis-alignment: start;
+                        spacing: 0px;
+                        Text { text: "AXYEVSI"; color: Palette.strong; font-size: 19px; font-weight: 800; horizontal-alignment: left; vertical-alignment: center; }
+                        Text { text: "LINUX · WINE"; color: Palette.accent-hi; font-size: 9px; horizontal-alignment: left; vertical-alignment: center; }
+                    }
+                }
+
+                Rectangle { height: 10px; background: transparent; }
+
+                for name[i] in root.step-names : Rectangle {
+                    height: 48px;
+                    border-radius: 11px;
+                    background: InstallerState.step == i
+                        ? @linear-gradient(90deg, #7A1F3D 0%, #4A1020 100%)
+                        : (step-ta.has-hover && !InstallerState.installing && i <= InstallerState.step ? Palette.card-hi : transparent);
+                    border-width: 1px;
+                    border-color: InstallerState.step == i ? Palette.accent : transparent;
+                    animate background { duration: 150ms; easing: ease-out; }
+
+                    // маркер активного шага
+                    Rectangle {
+                        x: 0;
+                        y: (parent.height - 18px) / 2;
+                        width: 3px;
+                        height: 18px;
+                        border-radius: 2px;
+                        background: InstallerState.step == i ? Palette.strong : #00000000;
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        alignment: start;
+                        cross-axis-alignment: center;
+                        Rectangle {
+                            width: 26px;
+                            height: 26px;
+                            border-radius: 13px;
+                            background: i < InstallerState.step
+                                ? @linear-gradient(135deg, #A83D5A 0%, #7A1F3D 100%)
+                                : (InstallerState.step == i ? #C9577A : #35111F);
+                            border-width: 1px;
+                            border-color: InstallerState.step >= i ? Palette.logo : #4E152B;
+                            if i < InstallerState.step : VIcon {
+                                x: 5px; y: 5px; sz: 16px; tint: Palette.strong;
+                                d: "M 5 12 L 10 17 L 19 7";
+                            }
+                            if i >= InstallerState.step : Text {
+                                text: i + 1;
+                                color: InstallerState.step == i ? Palette.strong : Palette.accent-hi;
+                                font-size: 12px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            cross-axis-alignment: start;
+                            spacing: 1px;
+                            Text {
+                                text: name;
+                                color: InstallerState.step == i
+                                    ? Palette.strong
+                                    : (i < InstallerState.step ? Palette.accent-hi : Palette.muted);
+                                font-size: 12px;
+                                font-weight: InstallerState.step == i ? 700 : 600;
+                                horizontal-alignment: left;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: i == 0 ? "Обзор" : (i == 1 ? "Накопитель" : (i == 2 ? "Окружение" : (i == 3 ? "Пользователь" : "Прогресс")));
+                                color: Palette.muted;
+                                font-size: 9px;
+                                horizontal-alignment: left;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    step-ta := TouchArea {
+                        clicked => {
+                            if (!InstallerState.installing && i < InstallerState.step) {
+                                InstallerState.goto-step(i);
+                            }
+                        }
+                    }
+                }
+
+                Rectangle { vertical-stretch: 1; background: transparent; }
+
+                // подсказка/предупреждение внизу
+                Rectangle {
+                    height: 96px;
+                    border-radius: 11px;
+                    background: InstallerState.real-mode ? #3A1620 : #241019;
+                    border-width: 1px;
+                    border-color: InstallerState.real-mode ? #B3536B : #40182A;
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            cross-axis-alignment: center;
+                            alignment: start;
+                            VIcon {
+                                sz: 13px;
+                                tint: InstallerState.real-mode ? #F0A0B0 : Palette.accent-hi;
+                                d: InstallerState.real-mode
+                                    ? "M 12 3 L 22 20 H 2 Z M 12 9 V 14 M 12 17 V 17.2"
+                                    : "M 12 3 C 7 3 3 7 3 12 C 3 17 7 21 12 21 C 17 21 21 17 21 12 C 21 7 17 3 12 3 Z M 12 11 V 16 M 12 8 V 8.2";
+                            }
+                            Text {
+                                text: InstallerState.real-mode ? "РЕАЛЬНАЯ УСТАНОВКА" : "ДЕМО-РЕЖИМ";
+                                color: InstallerState.real-mode ? #F0A0B0 : Palette.accent-hi;
+                                font-size: 10px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Text {
+                            text: InstallerState.real-mode
+                                ? "Диск будет размечен и все данные на нём будут уничтожены."
+                                : "Dry-run: шаги выполняются без изменения диска — удобно для проверки.";
+                            color: InstallerState.real-mode ? #E8B8C2 : Palette.muted;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                            horizontal-alignment: left;
+                        }
+                    }
+                }
+
+                Text {
+                    text: "axyevsi installer · 1.0";
+                    color: Palette.muted;
+                    font-size: 9px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        // ================= правая часть =================
+        Rectangle {
+            horizontal-stretch: 1;
+            background: @linear-gradient(160deg, #220912 0%, #1C0710 100%);
+            VerticalLayout {
+                padding: 22px;
+                spacing: 14px;
+
+                // заголовок шага
+                HorizontalLayout {
+                    height: 44px;
+                    spacing: 12px;
+                    cross-axis-alignment: center;
+                    IconTile { icon: root.step-icons[InstallerState.step]; sz: 36px; }
+                    VerticalLayout {
+                        alignment: center;
+                        cross-axis-alignment: start;
+                        spacing: 1px;
+                        horizontal-stretch: 1;
+                        Text {
+                            text: root.step-names[InstallerState.step];
+                            color: Palette.strong;
+                            font-size: 21px;
+                            font-weight: 800;
+                            horizontal-alignment: left;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: root.step-subs[InstallerState.step];
+                            color: Palette.accent-hi;
+                            font-size: 11px;
+                            horizontal-alignment: left;
+                            vertical-alignment: center;
+                        }
+                    }
+                    // индикатор шага
+                    Text {
+                        text: (InstallerState.step + 1) + " / 5";
+                        color: Palette.muted;
+                        font-size: 12px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+
+                // ---------------- содержимое шага ----------------
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: transparent;
+
+                    // ===== 0. Приветствие =====
+                    if InstallerState.step == 0 : VerticalLayout {
+                        spacing: 14px;
+                        Rectangle {
+                            background: @linear-gradient(140deg, #3D1222 0%, #2A0C17 55%, #240A12 100%);
+                            border-radius: 18px;
+                            border-width: 1px;
+                            border-color: #5A1A32;
+                            VerticalLayout {
+                                padding: 24px;
+                                spacing: 10px;
+                                alignment: center;
+                                cross-axis-alignment: center;
+                                Image { source: root.logo; width: 84px; height: 84px; }
+                                Text {
+                                    text: "Добро пожаловать в axyevsi";
+                                    color: Palette.strong;
+                                    font-size: 24px;
+                                    font-weight: 800;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: "Независимый L3-дистрибутив Linux: собственное ядро 7.3.11-axyevsi, пакетный менеджер axy, оконный менеджер xyevi и оболочка xyevi-shell.";
+                                    color: Palette.accent-hi;
+                                    font-size: 12px;
+                                    wrap: word-wrap;
+                                    horizontal-alignment: center;
+                                }
+                                Rectangle { height: 6px; background: transparent; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: center;
+                                    cross-axis-alignment: center;
+                                    FeatureCard { icon: "M 12 3 L 14.5 9.5 L 21 12 L 14.5 14.5 L 12 21 L 9.5 14.5 L 3 12 L 9.5 9.5 Z"; title: "Своё ядро"; sub: "7.3.11-axyevsi"; }
+                                    FeatureCard { icon: "M 3 8 L 12 3 L 21 8 V 17 L 12 21 L 3 17 Z M 3 8 L 12 12 L 21 8 M 12 12 V 21"; title: "Пакеты axy"; sub: "350+ пакетов"; }
+                                    FeatureCard { icon: "M 4 6 H 20 V 18 H 4 Z M 4 10 H 20"; title: "Свой рабочий стол"; sub: "X11 · Rust · Slint"; }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            background: Palette.card;
+                            border-radius: 14px;
+                            border-width: 1px;
+                            border-color: #4E152B;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 8px;
+                                SectionTitle { title: "Что произойдёт дальше"; icon: "M 4 6 H 20 V 18 H 4 Z M 4 10 H 20 M 8 14 H 16"; }
+                                Text { text: "1. Выберите накопитель и файловую систему (ext4, xfs или btrfs)."; color: Palette.fg; font-size: 12px; horizontal-alignment: left; }
+                                Text { text: "2. Выберите окружение рабочего стола: xyevi, Hyprland, Niri или XFCE."; color: Palette.fg; font-size: 12px; horizontal-alignment: left; }
+                                Text { text: "3. Укажите имя компьютера, пользователя, пароль, часовой пояс и локаль."; color: Palette.fg; font-size: 12px; horizontal-alignment: left; }
+                                Text { text: "4. Установщик разметит диск, установит пакеты через axy и настроит загрузчик."; color: Palette.fg; font-size: 12px; horizontal-alignment: left; }
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; background: transparent; }
+                    }
+
+                    // ===== 1. Диск =====
+                    if InstallerState.step == 1 : VerticalLayout {
+                        spacing: 12px;
+                        SectionTitle { title: "Накопитель"; icon: "M 4 6 H 20 V 18 H 4 Z M 4 10 H 20"; }
+                        ScrollView {
+                            vertical-stretch: 1;
+                            width: 100%;
+                            VerticalLayout {
+                                width: 100%;
+                                spacing: 8px;
+                                for disk in root.disks : Rectangle {
+                                    height: 64px;
+                                    border-radius: 13px;
+                                    background: disk.selected
+                                        ? @linear-gradient(100deg, #4A1020 0%, #35111F 100%)
+                                        : (disk-ta.has-hover ? Palette.card-hi : Palette.card);
+                                    border-width: disk.selected ? 2px : 1px;
+                                    border-color: disk.selected ? Palette.logo : (disk-ta.has-hover ? Palette.accent : #4E152B);
+                                    animate background { duration: 140ms; easing: ease-out; }
+                                    HorizontalLayout {
+                                        padding-left: 14px;
+                                        padding-right: 14px;
+                                        spacing: 12px;
+                                        alignment: start;
+                                        cross-axis-alignment: center;
+                                        Rectangle {
+                                            width: 22px;
+                                            height: 22px;
+                                            border-radius: 11px;
+                                            background: disk.selected ? Palette.logo : #1C0713;
+                                            border-width: 1px;
+                                            border-color: disk.selected ? Palette.strong : #5A2438;
+                                            if disk.selected : Rectangle {
+                                                x: 6px; y: 6px; width: 10px; height: 10px; border-radius: 5px; background: Palette.strong;
+                                            }
+                                        }
+                                        IconTile { icon: "M 4 6 H 20 V 18 H 4 Z M 4 10 H 20"; sz: 34px; }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            cross-axis-alignment: start;
+                                            spacing: 2px;
+                                            horizontal-stretch: 1;
+                                            Text { text: disk.title; color: Palette.strong; font-size: 14px; font-weight: 700; horizontal-alignment: left; }
+                                            Text { text: disk.model == "" ? "Системный накопитель" : disk.model; color: Palette.accent-hi; font-size: 11px; horizontal-alignment: left; }
+                                        }
+                                        Badge { text: disk.size; active: disk.selected; }
+                                    }
+                                    disk-ta := TouchArea { clicked => { InstallerState.select-disk(disk.id); } }
+                                }
+                            }
+                        }
+
+                        SectionTitle { title: "Файловая система"; icon: "M 3 8 L 12 3 L 21 8 V 17 L 12 21 L 3 17 Z M 3 8 L 12 12 L 21 8 M 12 12 V 21"; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            cross-axis-alignment: center;
+                            for fs in ["ext4", "xfs", "btrfs"] : Rectangle {
+                                width: 104px;
+                                height: 36px;
+                                border-radius: 10px;
+                                background: InstallerState.disk-fs == fs
+                                    ? @linear-gradient(135deg, #B3456A 0%, #7A1F3D 100%)
+                                    : (fs-ta.has-hover ? Palette.surface : Palette.card);
+                                border-width: 1px;
+                                border-color: InstallerState.disk-fs == fs ? Palette.logo : #4E152B;
+                                Text {
+                                    text: fs;
+                                    color: InstallerState.disk-fs == fs ? Palette.strong : Palette.accent-hi;
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                fs-ta := TouchArea { clicked => { InstallerState.set-fs(fs); } }
+                            }
+                        }
+
+                        Rectangle {
+                            height: 56px;
+                            border-radius: 12px;
+                            background: InstallerState.real-mode ? #3A1620 : Palette.card;
+                            border-width: 1px;
+                            border-color: InstallerState.real-mode ? #B3536B : #4E152B;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                spacing: 12px;
+                                alignment: start;
+                                cross-axis-alignment: center;
+                                CheckBoxX { checked: InstallerState.real-mode; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    cross-axis-alignment: start;
+                                    spacing: 2px;
+                                    horizontal-stretch: 1;
+                                    Text {
+                                        text: "Реальная установка (изменить диск)";
+                                        color: InstallerState.real-allowed ? Palette.strong : Palette.muted;
+                                        font-size: 13px;
+                                        font-weight: 700;
+                                        horizontal-alignment: left;
+                                    }
+                                    Text {
+                                        text: !InstallerState.real-allowed
+                                            ? "Недоступно: установщик запущен в демо-режиме (без параметра --real)."
+                                            : (InstallerState.real-mode
+                                                ? "Внимание! Все данные на выбранном диске будут уничтожены."
+                                                : "Выключено — безопасный демо-режим (dry-run), диск не изменяется.");
+                                        color: InstallerState.real-mode ? #F0A0B0 : Palette.muted;
+                                        font-size: 11px;
+                                        horizontal-alignment: left;
+                                    }
+                                }
+                            }
+                            real-ta := TouchArea { clicked => { InstallerState.toggle-real(); } }
+                        }
+                    }
+
+                    // ===== 2. Рабочий стол =====
+                    if InstallerState.step == 2 : VerticalLayout {
+                        spacing: 10px;
+                        ScrollView {
+                            vertical-stretch: 1;
+                            width: 100%;
+                            VerticalLayout {
+                                width: 100%;
+                                spacing: 8px;
+                                for d in root.desktops : Rectangle {
+                                    height: 78px;
+                                    border-radius: 13px;
+                                    background: d.selected
+                                        ? @linear-gradient(100deg, #4A1020 0%, #35111F 100%)
+                                        : (de-ta.has_hover ? Palette.card-hi : Palette.card);
+                                    border-width: d.selected ? 2px : 1px;
+                                    border-color: d.selected ? Palette.logo : (de-ta.has_hover ? Palette.accent : #4E152B);
+                                    animate background { duration: 140ms; easing: ease-out; }
+                                    HorizontalLayout {
+                                        padding-left: 14px;
+                                        padding-right: 14px;
+                                        spacing: 12px;
+                                        cross-axis-alignment: center;
+                                        IconTile { icon: d.icon; sz: 44px; }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            cross-axis-alignment: start;
+                                            spacing: 3px;
+                                            horizontal-stretch: 1;
+                                            HorizontalLayout {
+                                                spacing: 8px;
+                                                alignment: start;
+                                                cross-axis-alignment: center;
+                                                Text { text: d.name; color: Palette.strong; font-size: 15px; font-weight: 800; vertical-alignment: center; }
+                                                Badge { text: d.kind; active: d.selected; }
+                                            }
+                                            Text {
+                                                text: d.summary;
+                                                color: Palette.accent-hi;
+                                                font-size: 11px;
+                                                horizontal-alignment: left;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            cross-axis-alignment: end;
+                                            spacing: 4px;
+                                            Text {
+                                                text: d.packages + " пакетов";
+                                                color: Palette.muted;
+                                                font-size: 10px;
+                                                horizontal-alignment: right;
+                                            }
+                                            Rectangle {
+                                                width: 22px;
+                                                height: 22px;
+                                                border-radius: 11px;
+                                                background: d.selected ? Palette.logo : #1C0713;
+                                                border-width: 1px;
+                                                border-color: d.selected ? Palette.strong : #5A2438;
+                                                if d.selected : VIcon {
+                                                    x: 3px; y: 3px; sz: 16px; tint: Palette.strong;
+                                                    d: "M 5 12 L 10 17 L 19 7";
+                                                }
+                                            }
+                                        }
+                                    }
+                                    de-ta := TouchArea { clicked => { InstallerState.select-de(d.id); } }
+                                }
+                            }
+                        }
+                    }
+
+                    // ===== 3. Система =====
+                    if InstallerState.step == 3 : HorizontalLayout {
+                        spacing: 12px;
+                        alignment: stretch;
+                        cross-axis-alignment: stretch;
+                        Rectangle {
+                            horizontal-stretch: 1.05;
+                            border-radius: 13px;
+                            background: Palette.card;
+                            border-width: 1px;
+                            border-color: #4E152B;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 8px;
+                                SectionTitle { title: "Система"; icon: "M 4 6 H 20 V 18 H 4 Z M 4 10 H 20"; }
+                                Field { label: "Имя компьютера (hostname)"; value <=> InstallerState.hostname; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: stretch;
+                                    cross-axis-alignment: stretch;
+                                    Field { horizontal-stretch: 1; label: "Пользователь"; value <=> InstallerState.username; }
+                                    Field { horizontal-stretch: 1; label: "Пароль"; value <=> InstallerState.password; secret: true; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: stretch;
+                                    cross-axis-alignment: stretch;
+                                    Field { horizontal-stretch: 3; label: "Часовой пояс"; value <=> InstallerState.timezone; }
+                                    Field { horizontal-stretch: 2; label: "Раскладка (us, ru)"; value <=> InstallerState.keymap; }
+                                }
+                                Field { label: "Локаль"; value <=> InstallerState.locale; }
+                            }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 0.95;
+                            border-radius: 13px;
+                            background: Palette.card;
+                            border-width: 1px;
+                            border-color: #4E152B;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 6px;
+                                SectionTitle { title: "Дополнительные компоненты"; icon: "M 12 3 V 21 M 3 12 H 21"; }
+                                Text {
+                                    text: "Отметьте наборы, которые нужно установить вместе с системой.";
+                                    color: Palette.muted;
+                                    font-size: 10px;
+                                    horizontal-alignment: left;
+                                    wrap: word-wrap;
+                                }
+                                for ex in root.extras : Rectangle {
+                                    height: 46px;
+                                    border-radius: 10px;
+                                    background: ex.checked ? #3A1222 : (ex-ta.has_hover ? Palette.card-hi : transparent);
+                                    border-width: 1px;
+                                    border-color: ex.checked ? #7A1F3D : transparent;
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        spacing: 10px;
+                                        alignment: start;
+                                        cross-axis-alignment: center;
+                                        CheckBoxX { checked: ex.checked; }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            cross-axis-alignment: start;
+                                            spacing: 1px;
+                                            horizontal-stretch: 1;
+                                            Text { text: ex.name; color: Palette.strong; font-size: 11px; font-weight: 600; horizontal-alignment: left; }
+                                            Text { text: ex.hint; color: Palette.muted; font-size: 9px; horizontal-alignment: left; }
+                                        }
+                                    }
+                                    ex-ta := TouchArea { clicked => { InstallerState.toggle-extra(ex.id); } }
+                                }
+                                Rectangle { vertical-stretch: 1; background: transparent; }
+                                Rectangle {
+                                    height: 44px;
+                                    border-radius: 10px;
+                                    background: #241019;
+                                    border-width: 1px;
+                                    border-color: #40182A;
+                                    HorizontalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        spacing: 8px;
+                                        alignment: start;
+                                        cross-axis-alignment: center;
+                                        VIcon { sz: 14px; tint: Palette.accent-hi; d: "M 12 3 C 7 3 3 7 3 12 C 3 17 7 21 12 21 C 17 21 21 17 21 12 C 21 7 17 3 12 3 Z M 12 11 V 16 M 12 8 V 8.2"; }
+                                        Text {
+                                            text: "К установке: " + InstallerState.package-count + " пакетов";
+                                            color: Palette.accent-hi;
+                                            font-size: 11px;
+                                            font-weight: 600;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ===== 4. Установка =====
+                    if InstallerState.step == 4 : VerticalLayout {
+                        spacing: 12px;
+
+                        // сводка параметров
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: stretch;
+                            cross-axis-alignment: center;
+                            InfoChip { k: "Диск"; v: InstallerState.disk + " · " + InstallerState.disk-fs; }
+                            InfoChip { k: "Окружение"; v: InstallerState.de-name; }
+                            InfoChip { k: "Пользователь"; v: InstallerState.username + "@" + InstallerState.hostname; }
+                            InfoChip { k: "Режим"; v: InstallerState.real-mode ? "реальный" : "demo (dry-run)"; }
+                        }
+
+                        // прогресс
+                        Rectangle {
+                            height: 92px;
+                            border-radius: 13px;
+                            background: Palette.card;
+                            border-width: 1px;
+                            border-color: #4E152B;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 8px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    cross-axis-alignment: center;
+                                    Text {
+                                        text: InstallerState.status == "" ? "Готово к установке" : InstallerState.status;
+                                        color: InstallerState.failed ? #F0A0B0 : Palette.strong;
+                                        font-size: 13px;
+                                        font-weight: 700;
+                                        horizontal-stretch: 1;
+                                        horizontal-alignment: left;
+                                        vertical-alignment: center;
+                                    }
+                                    Text {
+                                        text: InstallerState.progress-pct;
+                                        color: Palette.accent-hi;
+                                        font-size: 13px;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                Rectangle {
+                                    height: 10px;
+                                    border-radius: 5px;
+                                    background: #1A0610;
+                                    border-width: 1px;
+                                    border-color: #40182A;
+                                    Rectangle {
+                                        x: 1px;
+                                        y: 1px;
+                                        height: parent.height - 2px;
+                                        width: max(0px, (parent.width - 2px) * InstallerState.progress);
+                                        border-radius: 4px;
+                                        background: InstallerState.failed
+                                            ? #B3536B
+                                            : @linear-gradient(90deg, #A83D5A 0%, #D04D6D 55%, #F0A0B0 100%);
+                                        animate width { duration: 180ms; easing: ease-out; }
+                                    }
+                                }
+                                Text {
+                                    text: InstallerState.done
+                                        ? (InstallerState.real_mode
+                                            ? "Установка завершена. Можно перезагрузиться в новую систему."
+                                            : "Демо-установка завершена. Диск не изменялся.")
+                                        : (InstallerState.installing
+                                            ? "Идёт установка — пожалуйста, не выключайте компьютер."
+                                            : "Нажмите «Начать установку», чтобы применить параметры.");
+                                    color: Palette.accent-hi;
+                                    font-size: 10px;
+                                    horizontal-alignment: left;
+                                }
+                            }
+                        }
+
+                        // журнал
+                        Rectangle {
+                            vertical-stretch: 1;
+                            border-radius: 13px;
+                            background: #17050D;
+                            border-width: 1px;
+                            border-color: #40182A;
+                            ScrollView {
+                                width: 100%;
+                                height: 100%;
+                                VerticalLayout {
+                                    width: 100%;
+                                    padding: 12px;
+                                    Text {
+                                        text: InstallerState.log == "" ? "Журнал установки появится здесь…" : InstallerState.log;
+                                        color: InstallerState.log == "" ? Palette.muted : Palette.accent-hi;
+                                        font-family: "DejaVu Sans Mono";
+                                        font-size: 11px;
+                                        wrap: word-wrap;
+                                        horizontal-alignment: left;
+                                    }
+                                }
+                            }
+                        }
+
+                        // кнопки запуска/завершения
+                        HorizontalLayout {
+                            height: 40px;
+                            spacing: 10px;
+                            alignment: end;
+                            cross-axis-alignment: center;
+                            if InstallerState.done && InstallerState.real_mode && !InstallerState.failed : PrimaryBtn {
+                                text: "Перезагрузить";
+                                icon: "M 12 5 A 7 7 0 1 1 5 12 M 12 2 L 12 8 L 8 5 Z";
+                                clicked => { root.reboot(); }
+                            }
+                            if InstallerState.done && (!InstallerState.real_mode || InstallerState.failed) : PrimaryBtn {
+                                text: "Готово";
+                                icon: "M 5 12 L 10 17 L 19 7";
+                                clicked => { root.finish(); }
+                            }
+                            if InstallerState.installing : Rectangle {
+                                height: 38px;
+                                min-width: 180px;
+                                border-radius: 11px;
+                                background: #33202A;
+                                border-width: 1px;
+                                border-color: #5A3A44;
+                                Text {
+                                    text: "Идёт установка…";
+                                    color: Palette.muted;
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            if !InstallerState.installing && !InstallerState.done : PrimaryBtn {
+                                text: "Начать установку";
+                                icon: "M 6 4 L 20 12 L 6 20 Z";
+                                clicked => { root.start-install(); }
+                            }
+                        }
+                    }
+                }
+
+                // ---------------- нижняя навигация ----------------
+                if InstallerState.step < 4 : HorizontalLayout {
+                    height: 40px;
+                    spacing: 10px;
+                    alignment: end;
+                    cross-axis-alignment: center;
+                    if InstallerState.step > 0 : GhostBtn {
+                        text: "Назад";
+                        icon: "M 15 5 L 8 12 L 15 19";
+                        clicked => { root.prev-step(); }
+                    }
+                    if InstallerState.step < 3 : PrimaryBtn {
+                        text: "Далее";
+                        icon: "M 5 12 H 19 M 13 6 L 19 12 L 13 18";
+                        clicked => { root.next-step(); }
+                    }
+                    if InstallerState.step == 3 : PrimaryBtn {
+                        text: "К установке";
+                        icon: "M 5 12 H 19 M 13 6 L 19 12 L 13 18";
+                        clicked => { root.next-step(); }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,18 @@
+[Unit]
+Description=axyevsi desktop session
+After=systemd-user-sessions.service systemd-udev-settle.service local-fs.target
+Wants=systemd-udev-settle.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/axyevsi-session
+Restart=no
+StandardInput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=no
+
+[Install]
+WantedBy=graphical.target multi-user.target

@@ -1,0 +1,50 @@
+#!/bin/bash
+# Запуск графической сессии установленной axyevsi (выбор в /etc/axyevsi/session).
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+export HOME=/root
+export XDG_RUNTIME_DIR=/run/user/0
+export SLINT_BACKEND=winit-software
+mkdir -p "$XDG_RUNTIME_DIR" /tmp/.X11-unix 2>/dev/null
+chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null
+chmod 1777 /tmp/.X11-unix 2>/dev/null
+log() { echo "<2>[axyevsi-session] $*" > /dev/kmsg; }
+DESK=$(tr -d ' \n\r' < /etc/axyevsi/session 2>/dev/null)
+[ -z "$DESK" ] && DESK=xyevi
+log "desktop=$DESK"
+modprobe bochs 2>/dev/null || true
+
+start_xorg() {
+  rm -f /tmp/.X11-unix/X0 /tmp/.X0-lock
+  /usr/bin/Xorg :0 -config /etc/X11/xorg.conf -logfile /tmp/Xorg.0.log -noreset > /tmp/xorg.out 2>&1 &
+  for i in $(seq 1 45); do [ -S /tmp/.X11-unix/X0 ] && break; sleep 1; done
+  export DISPLAY=:0
+}
+
+case "$DESK" in
+  hyprland)
+    exec dbus-run-session -- Hyprland > /tmp/session.log 2>&1
+    ;;
+  niri)
+    if command -v niri-session >/dev/null 2>&1; then
+      exec dbus-run-session -- niri-session > /tmp/session.log 2>&1
+    else
+      exec dbus-run-session -- niri > /tmp/session.log 2>&1
+    fi
+    ;;
+  xfce)
+    start_xorg
+    exec dbus-run-session -- startxfce4 > /tmp/session.log 2>&1
+    ;;
+  *)
+    start_xorg
+    setxkbmap -query >/dev/null 2>&1 || true
+    /usr/bin/xyevi > /tmp/xyevi.log 2>&1 &
+    sleep 1
+    /usr/bin/xyevi-shell wallpaper > /tmp/xyevi-wallpaper.log 2>&1 &
+    sleep 1
+    /usr/bin/xyevi-shell dock > /tmp/xyevi-dock.log 2>&1 &
+    sleep 1
+    /usr/bin/xyevi-shell > /tmp/xyevi-shell.log 2>&1 &
+    wait
+    ;;
+esac
