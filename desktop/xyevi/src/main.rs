@@ -224,7 +224,12 @@ impl Wm {
                 &ChangeWindowAttributesAux::new().event_mask(EventMask::NO_EVENT),
             );
             let g = self.conn.get_geometry(win)?.reply()?;
-            let (w, h) = (g.width.max(160) as i32, g.height.max(40) as i32);
+            // Ширину дока задаёт сам шелл (101 + 56×N): не раздуваем её принудительно,
+            // иначе содержимое дока перестаёт совпадать с окном и обрезается.
+            let (w, h) = (
+                (g.width as i32).clamp(96, sw - 24),
+                (g.height as i32).max(40),
+            );
             let (x, y) = ((sw - w) / 2, (sh - h - 12).max(0));
             let aux = ConfigureWindowAux::new()
                 .x(x)

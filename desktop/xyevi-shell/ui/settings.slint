@@ -1,6 +1,8 @@
-// Окно настроек xyevi-shell: полный набор параметров окон + системные панели.
+// Окно настроек xyevi-shell: параметры окон, панели, темы и системы.
+// Все иконки и текст выровнены по левому краю и центрированы по вертикали.
 import "fonts/InfinixDisplay-Regular.ttf";
 import { Palette } from "panel.slint";
+import { VIcon } from "icons.slint";
 import { Slider, CheckBox, ScrollView } from "std-widgets.slint";
 
 export global Settings {
@@ -45,76 +47,181 @@ export global Settings {
     callback toggle-mute();
 }
 
+// Иконка в квадратной «плитке» (используется в заголовках).
+component IconTile inherits Rectangle {
+    in property <string> icon: "";
+    in property <length> sz: 30px;
+    width: root.sz;
+    height: root.sz;
+    border-radius: root.sz * 0.32;
+    background: @linear-gradient(135deg, #C24D70 0%, #A83D5A 45%, #5E1A33 100%);
+    border-width: 1px;
+    border-color: #D98A9B99;
+    VIcon {
+        x: (parent.width - root.sz * 0.56) / 2;
+        y: (parent.height - root.sz * 0.56) / 2;
+        sz: root.sz * 0.56;
+        tint: Palette.strong;
+        d: root.icon;
+    }
+}
+
+// Векторная иконка фиксированного размера; родительский layout центрирует её
+// по вертикали (cross-axis-alignment: center), по горизонтали — по левому краю.
+component IconCell inherits Rectangle {
+    in property <string> icon: "";
+    in property <length> sz: 16px;
+    in property <color> tint: Palette.accent-hi;
+    width: root.sz;
+    height: root.sz;
+    background: transparent;
+    VIcon {
+        x: 0;
+        y: 0;
+        sz: root.sz;
+        tint: root.tint;
+        d: root.icon;
+    }
+}
+
+// Заголовок страницы: иконка + текст, по левому краю, по центру по вертикали.
+component PageTitle inherits HorizontalLayout {
+    in property <string> title: "";
+    in property <string> icon: "";
+    height: 38px;
+    spacing: 10px;
+    alignment: start;
+    cross-axis-alignment: center;
+    IconTile { icon: root.icon; sz: 30px; }
+    Text {
+        text: root.title;
+        color: Palette.strong;
+        font-size: 20px;
+        font-weight: 800;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+    }
+}
+
+// Заголовок секции: иконка + текст, по левому краю, по центру по вертикали.
+component SectionTitle inherits HorizontalLayout {
+    in property <string> title: "";
+    in property <string> icon: "";
+    height: 24px;
+    spacing: 8px;
+    alignment: start;
+    cross-axis-alignment: center;
+    IconCell { icon: root.icon; sz: 16px; tint: Palette.logo; }
+    Text {
+        text: root.title;
+        color: Palette.strong;
+        font-size: 14px;
+        font-weight: 700;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+    }
+}
+
+// Секция настроек.
 component Section inherits Rectangle {
     in property <string> title: "";
-    background: Palette.surface;
-    border-radius: 8px;
+    in property <string> icon: "";
+    background: @linear-gradient(160deg, #31101D 0%, #250B15 100%);
+    border-radius: 12px;
     border-width: 1px;
-    border-color: Palette.primary;
+    border-color: #4E152B;
     VerticalLayout {
-        padding: 12px;
+        padding: 14px;
         spacing: 8px;
-        Text {
-            text: root.title;
-            color: Palette.accent-hi;
-            font-size: 15px;
-            font-weight: 700;
-        }
+        SectionTitle { title: root.title; icon: root.icon; }
         @children
     }
 }
 
+// Строка настройки: подпись слева (фиксированная колонка) + элемент справа от неё,
+// всё по центру по вертикали.
 component Row inherits HorizontalLayout {
     in property <string> label: "";
-    spacing: 10px;
-    alignment: center;
+    height: 34px;
+    spacing: 12px;
+    padding-left: 0px;
+    padding-right: 4px;
+    alignment: start;
+    cross-axis-alignment: center;
     Text {
         text: root.label;
         color: Palette.fg;
         font-size: 13px;
-        width: 190px;
+        width: 290px;
+        horizontal-alignment: left;
+        vertical-alignment: center;
     }
     @children
+}
+
+component ValueText inherits Text {
+    color: Palette.strong;
+    font-size: 13px;
+    font-weight: 600;
+    width: 180px;
+    horizontal-alignment: left;
+    vertical-alignment: center;
 }
 
 component NumField inherits Rectangle {
     in-out property <int> value: 0;
     in property <int> min: 0;
     in property <int> max: 100;
-    height: 30px;
-    width: 140px;
-    background: Palette.bg;
-    border-radius: 5px;
+    height: 32px;
+    width: 150px;
+    background: #1C0713;
+    border-radius: 16px;
     border-width: 1px;
-    border-color: Palette.muted;
+    border-color: #4E152B;
     HorizontalLayout {
-        padding: 4px;
-        spacing: 4px;
-        Text {
-            text: "−";
-            color: Palette.accent-hi;
-            font-size: 16px;
-            vertical-alignment: center;
-            width: 20px;
-            horizontal-alignment: center;
-            TouchArea { clicked => { if (root.value > root.min) { root.value -= 1; } } }
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 2px;
+        alignment: stretch;
+        cross-axis-alignment: center;
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: 12px;
+            background: m1.has-hover ? Palette.surface : #361220;
+            Text {
+                text: "−";
+                color: Palette.strong;
+                font-size: 16px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            m1 := TouchArea { clicked => { if (root.value > root.min) { root.value -= 1; } } }
         }
         Text {
             text: root.value;
-            color: Palette.fg;
+            color: Palette.strong;
             font-size: 13px;
+            font-weight: 700;
             horizontal-stretch: 1;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
-        Text {
-            text: "+";
-            color: Palette.accent-hi;
-            font-size: 16px;
-            vertical-alignment: center;
-            width: 20px;
-            horizontal-alignment: center;
-            TouchArea { clicked => { if (root.value < root.max) { root.value += 1; } } }
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: 12px;
+            background: p1.has-hover ? Palette.surface : #361220;
+            Text {
+                text: "+";
+                color: Palette.strong;
+                font-size: 15px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            p1 := TouchArea { clicked => { if (root.value < root.max) { root.value += 1; } } }
         }
     }
 }
@@ -122,84 +229,130 @@ component NumField inherits Rectangle {
 component Btn inherits Rectangle {
     in property <string> text: "";
     in property <bool> primary: false;
+    in property <string> icon: "";
     callback clicked();
-    height: 32px;
-    min-width: 90px;
-    background: root.primary ? Palette.accent : Palette.surface;
-    border-radius: 6px;
+    height: 34px;
+    min-width: 96px;
+    border-radius: 10px;
     border-width: 1px;
-    border-color: Palette.primary;
-    Text {
-        text: root.text;
-        color: root.primary ? #F2D9E0 : Palette.accent-hi;
-        font-size: 13px;
-        font-weight: 600;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    border-color: root.primary ? Palette.accent : (bt.has-hover ? Palette.accent : #4E152B);
+    background: root.primary
+        ? @linear-gradient(135deg, #B3456A 0%, #7A1F3D 55%, #551428 100%)
+        : @linear-gradient(160deg, #3A1424 0%, #2A0E1A 100%);
+    animate background { duration: 140ms; easing: ease-out; }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        alignment: center;
+        cross-axis-alignment: center;
+        if root.icon != "" : IconCell { icon: root.icon; sz: 14px; tint: Palette.strong; }
+        Text {
+            text: root.text;
+            color: root.primary ? Palette.strong : (bt.has_hover ? Palette.strong : Palette.accent-hi);
+            font-size: 12px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
     }
-    TouchArea { clicked => { root.clicked(); } }
+    bt := TouchArea { clicked => { root.clicked(); } }
 }
 
 export component SettingsWindow inherits Window {
     title: "Настройки axyevsi";
     default-font-family: "Infinix Display";
-    width: 900px;
-    height: 620px;
+    // Размер окна задаёт WM (тайлинг); без жёстких width/height Slint
+    // подстраивает раскладку под фактический размер окна.
     background: Palette.bg;
 
     HorizontalLayout {
-        // Боковая панель вкладок
+        // ---------- боковая панель вкладок ----------
         Rectangle {
-            width: 210px;
-            background: Palette.surface;
+            width: 212px;
+            background: @linear-gradient(180deg, #2E0E1A 0%, #220A13 100%);
+            border-width: 1px;
+            border-color: #451425;
+
             VerticalLayout {
-                padding: 12px;
+                padding: 14px;
                 spacing: 6px;
-                Text {
-                    text: "axyevsi";
-                    color: Palette.accent-hi;
-                    font-size: 22px;
-                    font-weight: 800;
+
+                // шапка
+                HorizontalLayout {
+                    height: 40px;
+                    spacing: 10px;
+                    alignment: start;
+                    cross-axis-alignment: center;
+                    IconTile { icon: "M 4 6 H 20 M 4 12 H 20 M 4 18 H 20 M 9 3 V 9 M 15 9 V 15 M 7 15 V 21"; sz: 34px; }
+                    VerticalLayout {
+                        alignment: center;
+                        cross-axis-alignment: start;
+                        spacing: 1px;
+                        Text { text: "Настройки"; color: Palette.strong; font-size: 17px; font-weight: 800; horizontal-alignment: left; vertical-alignment: center; }
+                        Text { text: "axyevsi · wine"; color: Palette.accent-hi; font-size: 10px; horizontal-alignment: left; vertical-alignment: center; }
+                    }
                 }
-                Text {
-                    text: "Настройки системы";
-                    color: Palette.muted;
-                    font-size: 12px;
-                }
-                Rectangle { height: 8px; background: transparent; }
+
+                Rectangle { height: 6px; background: transparent; }
+
+                // вкладки: текст строго слева, по центру по вертикали
                 for t[i] in ["Окна", "Панель", "Тема", "Сеть", "Звук", "Пользователи", "Обновления"] : Rectangle {
-                    height: 38px;
-                    border-radius: 6px;
-                    background: Settings.current-tab == i ? Palette.primary : transparent;
+                    height: 36px;
+                    border-radius: 9px;
+                    background: Settings.current-tab == i
+                        ? @linear-gradient(90deg, #7A1F3D 0%, #4A1020 100%)
+                        : (tab-ta.has-hover ? Palette.card-hi : transparent);
+                    border-width: 1px;
+                    border-color: Settings.current-tab == i ? Palette.accent : transparent;
+                    // активный маркер слева
+                    Rectangle {
+                        x: 0;
+                        y: (parent.height - 16px) / 2;
+                        width: 3px;
+                        height: 16px;
+                        border-radius: 2px;
+                        background: Settings.current-tab == i ? Palette.strong : #00000000;
+                    }
                     Text {
-                        x: 12px;
+                        x: 14px;
+                        width: parent.width - 22px;
                         text: t;
-                        color: Settings.current-tab == i ? Palette.accent-hi : Palette.fg;
-                        font-size: 14px;
+                        color: Settings.current-tab == i ? Palette.strong : Palette.accent-hi;
+                        font-size: 13px;
+                        font-weight: 600;
+                        horizontal-alignment: left;
                         vertical-alignment: center;
                     }
-                    TouchArea { clicked => { Settings.current-tab = i; } }
+                    tab-ta := TouchArea { clicked => { Settings.current-tab = i; } }
                 }
+
                 Rectangle { vertical-stretch: 1; background: transparent; }
-                Btn { text: "Сохранить"; primary: true; clicked => { Settings.save(); } }
-                Btn { text: "Сбросить"; clicked => { Settings.reset(); } }
+
+                Btn { text: "Сохранить"; icon: "M 5 12 L 10 17 L 19 7"; primary: true; clicked => { Settings.save(); } }
+                Btn { text: "Сбросить"; icon: "M 20 12 C 20 16.4 16.4 20 12 20 C 7.6 20 4 16.4 4 12 C 4 7.6 7.6 4 12 4 C 14.8 4 17.3 5.4 18.8 7.6 M 19 3 V 8 H 14"; clicked => { Settings.reset(); } }
             }
         }
 
-        // Контент
+        // ---------- контент ----------
         ScrollView {
             VerticalLayout {
-                padding: 16px;
+                width: 100%;
+                padding: 18px;
                 spacing: 12px;
 
                 // Вкладка 0 — Окна
                 if Settings.current-tab == 0 : VerticalLayout {
                     spacing: 12px;
-                    Text { text: "Окна и рабочий стол"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    PageTitle { title: "Окна и рабочий стол"; icon: "M 3 5 H 21 V 19 H 3 Z M 3 9 H 21 M 8 19 V 9"; }
                     Section {
                         title: "Режим раскладки";
+                        icon: "M 4 4 H 11 V 20 H 4 Z M 13 4 H 20 V 12 H 13 Z M 13 14 H 20 V 20 H 13 Z";
                         HorizontalLayout {
                             spacing: 8px;
+                            padding-left: 4px;
+                            alignment: start;
+                            cross-axis-alignment: center;
                             for m in ["tiling", "canvas", "scroll"] : Btn {
                                 text: m;
                                 primary: Settings.mode == m;
@@ -209,43 +362,49 @@ export component SettingsWindow inherits Window {
                     }
                     Section {
                         title: "Отступы и рамки";
+                        icon: "M 4 4 H 20 V 20 H 4 Z M 8 8 H 16 V 16 H 8 Z";
                         Row { label: "Внутренние отступы (gaps):"; NumField { value <=> Settings.gaps-inner; max: 64; } }
                         Row { label: "Внешние отступы:"; NumField { value <=> Settings.gaps-outer; max: 64; } }
                         Row { label: "Толщина рамки:"; NumField { value <=> Settings.border-width; max: 12; } }
-                        Row { label: "Цвет активной рамки:"; Text { text: Settings.border-active; color: Palette.accent-hi; } }
-                        Row { label: "Цвет неактивной:"; Text { text: Settings.border-inactive; color: Palette.fg; } }
+                        Row { label: "Цвет активной рамки:"; ValueText { text: Settings.border-active; } }
+                        Row { label: "Цвет неактивной:"; ValueText { text: Settings.border-inactive; } }
                     }
                     Section {
                         title: "Раскладка";
-                        Row { label: "Доля master (%):"; Slider { minimum: 10; maximum: 90; value <=> Settings.master-percent; } }
+                        icon: "M 4 5 H 20 V 19 H 4 Z M 10 5 V 19";
+                        Row { label: "Доля master (%):"; Slider { minimum: 10; maximum: 90; value <=> Settings.master-percent; width: 220px; } }
                         Row { label: "Умные отступы (smart gaps):"; CheckBox { checked <=> Settings.smart-gaps; } }
                         Row { label: "Число воркспейсов:"; NumField { value <=> Settings.workspaces; min: 1; max: 16; } }
                     }
                     Section {
                         title: "Фокус и анимации";
-                        Row { label: "Фокус следует за:"; Text { text: Settings.focus-follows; color: Palette.fg; } }
+                        icon: "M 12 3 V 9 M 6 7 L 9 10 M 18 7 L 15 10 M 12 13 V 21 M 8 17 H 16";
+                        Row { label: "Фокус следует за:"; ValueText { text: Settings.focus-follows; } }
                         Row { label: "Включить анимации:"; CheckBox { checked <=> Settings.animations; } }
                         Row { label: "Длительность (мс):"; NumField { value <=> Settings.animation-ms; max: 1000; } }
                     }
                     Section {
                         title: "Горячие клавиши";
-                        Text { text: "Правка — ~/.config/xyevi/config.kdl (Mod+Shift+R перечитывает)."; color: Palette.muted; font-size: 12px; }
-                        Text { text: "Mod+Return — терминал · Mod+Q — закрыть · Mod+J/K — фокус"; color: Palette.fg; font-size: 13px; }
-                        Text { text: "Mod+R/A/S — режимы · Mod+1..9 — воркспейсы"; color: Palette.fg; font-size: 13px; }
+                        icon: "M 3 7 H 21 V 17 H 3 Z M 7 11 H 7.01 M 11 11 H 11.01 M 15 11 H 15.01 M 7 14 H 17";
+                        Text { text: "Правка — ~/.config/xyevi/config.kdl (Mod+Shift+R перечитывает)."; color: Palette.accent-hi; font-size: 12px; horizontal-alignment: left; }
+                        Text { text: "Mod+Return — терминал · Mod+Q — закрыть · Mod+J/K — фокус"; color: Palette.fg; font-size: 13px; horizontal-alignment: left; }
+                        Text { text: "Mod+R/A/S — режимы · Mod+1..9 — воркспейсы"; color: Palette.fg; font-size: 13px; horizontal-alignment: left; }
                     }
                 }
 
                 // Вкладка 1 — Панель
                 if Settings.current-tab == 1 : VerticalLayout {
                     spacing: 12px;
-                    Text { text: "Панель"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    PageTitle { title: "Панель"; icon: "M 3 4 H 21 V 9 H 3 Z M 3 12 H 21 V 20 H 3 Z"; }
                     Section {
                         title: "Расположение и размер";
+                        icon: "M 4 5 H 20 V 19 H 4 Z M 4 9 H 20";
                         Row { label: "Панель сверху:"; CheckBox { checked <=> Settings.panel-top; } }
                         Row { label: "Высота панели (px):"; NumField { value <=> Settings.panel-height; min: 20; max: 60; } }
                     }
                     Section {
                         title: "Индикаторы";
+                        icon: "M 4 14 H 7 V 20 H 4 Z M 10 9 H 13 V 20 H 10 Z M 16 4 H 19 V 20 H 16 Z";
                         Row { label: "Батарея:"; CheckBox { checked <=> Settings.show-battery; } }
                         Row { label: "Часы:"; CheckBox { checked <=> Settings.show-clock; } }
                         Row { label: "Сеть:"; CheckBox { checked <=> Settings.show-network; } }
@@ -257,32 +416,37 @@ export component SettingsWindow inherits Window {
                 // Вкладка 2 — Тема
                 if Settings.current-tab == 2 : VerticalLayout {
                     spacing: 12px;
-                    Text { text: "Оформление"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    PageTitle { title: "Оформление"; icon: "M 12 3 C 7 3 3 7 3 12 C 3 17 7 21 12 21 C 17 21 21 17 21 10 C 21 6 17 3 12 3 Z M 8 10 H 8.01 M 12 8 H 12.01 M 16 10 H 16.01"; }
                     Section {
                         title: "Палитра (wine)";
+                        icon: "M 12 3 C 16 8 19 11 19 15 C 19 19 16 21 12 21 C 8 21 5 19 5 15 C 5 11 8 8 12 3 Z";
                         HorizontalLayout {
-                            spacing: 6px;
-                            for c in [#240A12, #4A1020, #7A1F3D, #A83D5A, #D98A9B, #4A3A40] : Rectangle {
-                                width: 56px;
-                                height: 56px;
-                                border-radius: 8px;
+                            spacing: 8px;
+                            padding-left: 4px;
+                            alignment: start;
+                            cross-axis-alignment: center;
+                            for c in [#240A12, #4A1020, #7A1F3D, #A83D5A, #D98A9B, #F2D9E0] : Rectangle {
+                                width: 52px;
+                                height: 52px;
+                                border-radius: 12px;
                                 background: c;
                                 border-width: 1px;
-                                border-color: Palette.muted;
+                                border-color: #D98A9B66;
                             }
                         }
-                        Row { label: "Тема:"; Text { text: Settings.theme; color: Palette.fg; } }
+                        Row { label: "Тема:"; ValueText { text: Settings.theme; } }
                     }
                 }
 
                 // Вкладка 3 — Сеть
                 if Settings.current-tab == 3 : VerticalLayout {
                     spacing: 12px;
-                    Text { text: "Сеть"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    PageTitle { title: "Сеть"; icon: "M 3 9 C 8 4 16 4 21 9 M 6.5 12.5 C 9.5 9.5 14.5 9.5 17.5 12.5 M 9.5 16 C 11 14.5 13 14.5 14.5 16 M 12 19 H 12.01"; }
                     Section {
                         title: "Подключение";
-                        Row { label: "Имя хоста:"; Text { text: Settings.hostname; color: Palette.fg; } }
-                        Row { label: "Интерфейс:"; Text { text: Settings.net-iface; color: Palette.fg; } }
+                        icon: "M 4 6 H 20 V 18 H 4 Z M 4 10 H 20 M 8 14 H 8.01 M 11 14 H 11.01";
+                        Row { label: "Имя хоста:"; ValueText { text: Settings.hostname; } }
+                        Row { label: "Интерфейс:"; ValueText { text: Settings.net-iface; } }
                         Row { label: "Wi-Fi включён:"; CheckBox { checked <=> Settings.wifi-enabled; } }
                     }
                 }
@@ -290,10 +454,11 @@ export component SettingsWindow inherits Window {
                 // Вкладка 4 — Звук
                 if Settings.current-tab == 4 : VerticalLayout {
                     spacing: 12px;
-                    Text { text: "Звук"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    PageTitle { title: "Звук"; icon: "M 4 9 H 8 L 12 5 V 19 L 8 15 H 4 Z M 15.5 9 C 17 10.5 17 13.5 15.5 15 M 18 6.5 C 21 9.5 21 14.5 18 17.5"; }
                     Section {
                         title: "Громкость";
-                        Row { label: "Уровень (%):"; Slider { minimum: 0; maximum: 100; value <=> Settings.volume; } }
+                        icon: "M 4 9 H 8 L 12 5 V 19 L 8 15 H 4 Z M 15.5 9 C 17 10.5 17 13.5 15.5 15";
+                        Row { label: "Уровень (%):"; Slider { minimum: 0; maximum: 100; value <=> Settings.volume; width: 220px; } }
                         Row { label: "Без звука:"; CheckBox { checked <=> Settings.muted; toggled => { Settings.toggle-mute(); } } }
                     }
                 }
@@ -301,24 +466,29 @@ export component SettingsWindow inherits Window {
                 // Вкладка 5 — Пользователи
                 if Settings.current-tab == 5 : VerticalLayout {
                     spacing: 12px;
-                    Text { text: "Пользователи"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    PageTitle { title: "Пользователи"; icon: "M 12 4 C 9 4 7 6 7 9 C 7 12 9 14 12 14 C 15 14 17 12 17 9 C 17 6 15 4 12 4 Z M 4 20 C 4 16 7.5 15 12 15 C 16.5 15 20 16 20 20"; }
                     Section {
                         title: "Текущий пользователь";
-                        Row { label: "Логин:"; Text { text: Settings.username; color: Palette.fg; } }
-                        Row { label: "Полное имя:"; Text { text: Settings.full-name; color: Palette.fg; } }
+                        icon: "M 12 4 C 9 4 7 6 7 9 C 7 12 9 14 12 14 C 15 14 17 12 17 9 C 17 6 15 4 12 4 Z M 4 20 C 4 16 7.5 15 12 15 C 16.5 15 20 16 20 20";
+                        Row { label: "Логин:"; ValueText { text: Settings.username; } }
+                        Row { label: "Полное имя:"; ValueText { text: Settings.full-name; } }
                     }
                 }
 
                 // Вкладка 6 — Обновления
                 if Settings.current-tab == 6 : VerticalLayout {
                     spacing: 12px;
-                    Text { text: "Обновления"; color: Palette.accent-hi; font-size: 20px; font-weight: 800; }
+                    PageTitle { title: "Обновления"; icon: "M 20 12 C 20 16.4 16.4 20 12 20 C 7.6 20 4 16.4 4 12 C 4 7.6 7.6 4 12 4 C 14.8 4 17.3 5.4 18.8 7.6 M 19 3 V 8 H 14"; }
                     Section {
                         title: "Пакеты axy";
-                        Row { label: "Канал обновлений:"; Text { text: Settings.update-channel; color: Palette.fg; } }
+                        icon: "M 3 8 L 12 3 L 21 8 V 17 L 12 21 L 3 17 Z M 3 8 L 12 12 L 21 8 M 12 12 V 21";
+                        Row { label: "Канал обновлений:"; ValueText { text: Settings.update-channel; } }
                         HorizontalLayout {
                             spacing: 8px;
-                            Btn { text: "Проверить обновления"; primary: true; clicked => { Settings.check-updates(); } }
+                            padding-left: 4px;
+                            alignment: start;
+                            cross-axis-alignment: center;
+                            Btn { text: "Проверить обновления"; icon: "M 20 12 C 20 16.4 16.4 20 12 20 C 7.6 20 4 16.4 4 12 C 4 7.6 7.6 4 12 4 C 14.8 4 17.3 5.4 18.8 7.6 M 19 3 V 8 H 14"; primary: true; clicked => { Settings.check-updates(); } }
                         }
                     }
                 }

@@ -73,10 +73,11 @@ component ActionBtn inherits Rectangle {
     border-color: ab.has-hover ? Palette.accent : #451425;
     animate background { duration: 150ms; easing: ease-out; }
     HorizontalLayout {
-        padding-left: 10px;
+        padding-left: 12px;
         padding-right: 10px;
-        spacing: 7px;
-        alignment: center;
+        spacing: 8px;
+        alignment: start;
+        cross-axis-alignment: center;
         VIcon {
             sz: 14px;
             tint: ab.has-hover ? Palette.strong : Palette.accent-hi;
@@ -87,6 +88,7 @@ component ActionBtn inherits Rectangle {
             color: ab.has-hover ? Palette.strong : Palette.accent-hi;
             font-size: 10px;
             font-weight: 600;
+            horizontal-alignment: left;
             vertical-alignment: center;
         }
     }

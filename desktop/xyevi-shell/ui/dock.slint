@@ -12,12 +12,13 @@ export struct DockItem {
     accent: color,
     accent2: color,
     focused: bool,
+    running: bool,
 }
 
 export component Dock inherits Window {
     title: "xyevi-dock";
-    width: 170px;
-    height: 66px;
+    // Размер окна задаётся из Rust (set_size) при каждом обновлении дока:
+    // ширина = 101 + 56 × число элементов, высота = 66.
     default-font-family: "Infinix Display";
     background: #11030A;
 
@@ -53,6 +54,7 @@ export component Dock inherits Window {
             padding-right: 12px;
             spacing: 10px;
             alignment: center;
+            cross-axis-alignment: center;
 
             for item in root.items : Rectangle {
                 width: di.has-hover ? 54px : 46px;
@@ -85,14 +87,14 @@ export component Dock inherits Window {
                     d: item.icon;
                 }
 
-                // индикатор запущенного приложения
-                Rectangle {
+                // индикатор запущенного приложения (у закреплённых, но не запущенных — скрыт)
+                if item.running : Rectangle {
                     x: parent.width / 2 - 2px;
                     y: parent.height - 6px;
                     width: 4px;
                     height: 4px;
                     border-radius: 2px;
-                    background: Palette.strong;
+                    background: item.focused ? Palette.strong : Palette.accent-hi;
                 }
 
                 di := TouchArea {

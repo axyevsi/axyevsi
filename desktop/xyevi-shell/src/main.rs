@@ -301,6 +301,7 @@ fn launch_app(id: &str) {
                 ])
                 .spawn();
         }
+        "info" => spawn_self("info"),
         "settings" => {
             if let Some(exe) = exe {
                 let _ = std::process::Command::new(exe).arg("settings").spawn();
@@ -601,12 +602,66 @@ fn run_wallpaper() -> Result<()> {
     Ok(())
 }
 
+enum DockAction {
+    Focus(i32),
+    Launch(&'static str),
+}
+
+/// К какому закреплённому приложению относится окно (0 — терминал, 1 — настройки,
+/// 2 — «О системе», 3 — остальные).
+fn dock_kind(title: &str) -> u8 {
+    let t = title.to_lowercase();
+    if t.contains("xterm")
+        || t.contains("fastfetch")
+        || t.contains("терминал")
+        || t.contains("bash")
+        || t.contains("root@")
+    {
+        0
+    } else if t.contains("настрой") || t.contains("settings") {
+        1
+    } else if t.contains("систем") || t.contains("info") {
+        2
+    } else {
+        3
+    }
+}
+
+fn dock_item(index: i32, title: &str, focused: bool, running: bool) -> DockItem {
+    let (icon, c1, c2) = app_visual(title);
+    DockItem {
+        index,
+        title: title.into(),
+        glyph: "".into(),
+        icon: icon.into(),
+        accent: slint::Color::from_rgb_u8(c1.0, c1.1, c1.2),
+        accent2: slint::Color::from_rgb_u8(c2.0, c2.1, c2.2),
+        focused,
+        running,
+    }
+}
+
 fn run_dock() -> Result<()> {
     let ui = Dock::new()?;
-    refresh_dock(&ui);
-    ui.on_item_clicked(|idx| {
-        let _ = ipc(&format!("focus {idx}"));
-    });
+    let actions: std::rc::Rc<std::cell::RefCell<Vec<DockAction>>> =
+        std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    refresh_dock(&ui, &actions);
+    {
+        let actions = actions.clone();
+        ui.on_item_clicked(move |idx| {
+            let act = actions.borrow().get(idx as usize).map(|a| match a {
+                DockAction::Focus(i) => DockAction::Focus(*i),
+                DockAction::Launch(k) => DockAction::Launch(k),
+            });
+            match act {
+                Some(DockAction::Focus(i)) => {
+                    let _ = ipc(&format!("focus {i}"));
+                }
+                Some(DockAction::Launch(k)) => launch_app(k),
+                None => {}
+            }
+        });
+    }
     ui.on_all_apps_clicked(|| spawn_self("launcher"));
 
     let weak = ui.as_weak();
@@ -616,7 +671,7 @@ fn run_dock() -> Result<()> {
         Duration::from_millis(700),
         move || {
             if let Some(ui) = weak.upgrade() {
-                refresh_dock(&ui);
+                refresh_dock(&ui, &actions);
             }
         },
     );
@@ -658,31 +713,59 @@ fn app_visual(title: &str) -> (&'static str, (u8, u8, u8), (u8, u8, u8)) {
     }
 }
 
-fn refresh_dock(ui: &Dock) {
+fn refresh_dock(ui: &Dock, actions: &std::rc::Rc<std::cell::RefCell<Vec<DockAction>>>) {
     let mut tasks: Vec<String> = Vec::new();
     let mut focused: Option<String> = None;
     if let Some(json) = ipc("status") {
         tasks = json_string_array(&json, "tasks");
         focused = json_field(&json, "focused").filter(|t| t != "null");
     }
-    let items: Vec<DockItem> = tasks
-        .iter()
-        .enumerate()
-        .map(|(i, t)| {
-            let (icon, c1, c2) = app_visual(t);
-            DockItem {
-                index: i as i32,
-                title: t.clone().into(),
-                glyph: "".into(),
-                icon: icon.into(),
-                accent: slint::Color::from_rgb_u8(c1.0, c1.1, c1.2),
-                accent2: slint::Color::from_rgb_u8(c2.0, c2.1, c2.2),
-                focused: focused.as_deref() == Some(t.as_str()),
-            }
-        })
-        .collect();
-    // Компактный док: ширина подстраивается под число запущенных приложений.
-    let w = 101.0 + 56.0 * items.len() as f32;
+    let mut items: Vec<DockItem> = Vec::new();
+    let mut acts: Vec<DockAction> = Vec::new();
+
+    // Закреплённые приложения: всегда видны, даже если ничего не запущено.
+    // Если приложение уже открыто — клик фокусирует его окно, иначе запускает.
+    let pinned: [(u8, &'static str, &'static str); 3] = [
+        (0, "xterm", "term"),
+        (1, "Настройки axyevsi", "settings"),
+        (2, "О системе", "info"),
+    ];
+    let mut claimed: Vec<usize> = Vec::new();
+    for (kind, visual_title, key) in pinned {
+        let found = tasks
+            .iter()
+            .enumerate()
+            .find(|(i, t)| dock_kind(t) == kind && !claimed.contains(i))
+            .map(|(i, t)| (i, t.clone()));
+        let idx = acts.len() as i32;
+        if let Some((i, t)) = found {
+            claimed.push(i);
+            acts.push(DockAction::Focus(i as i32));
+            items.push(dock_item(
+                idx,
+                visual_title,
+                focused.as_deref() == Some(t.as_str()),
+                true,
+            ));
+        } else {
+            acts.push(DockAction::Launch(key));
+            items.push(dock_item(idx, visual_title, false, false));
+        }
+    }
+    // Остальные запущенные окна (и лишние копии закреплённых).
+    for (i, t) in tasks.iter().enumerate() {
+        if claimed.contains(&i) {
+            continue;
+        }
+        let idx = acts.len() as i32;
+        acts.push(DockAction::Focus(i as i32));
+        items.push(dock_item(idx, t, focused.as_deref() == Some(t.as_str()), true));
+    }
+    *actions.borrow_mut() = acts;
+
+    // Ширина подстраивается под число элементов: 12 + N×46 + (N)×10 + 12 + разделитель + кнопка.
+    let n = items.len() as f32;
+    let w = 101.0 + 56.0 * n;
     ui.window()
         .set_size(slint::LogicalSize::new(w, 66.0));
     ui.set_items(slint::ModelRc::from(std::rc::Rc::new(
