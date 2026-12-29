@@ -475,7 +475,7 @@ export component InstallerWindow inherits Window {
                     step-ta := TouchArea {
                         clicked => {
                             if (!InstallerState.installing && i < InstallerState.step) {
-                                InstallerState.goto-step(i);
+                                root.goto-step(i);
                             }
                         }
                     }
@@ -687,7 +687,7 @@ export component InstallerWindow inherits Window {
                                         }
                                         Badge { text: disk.size; active: disk.selected; }
                                     }
-                                    disk-ta := TouchArea { clicked => { InstallerState.select-disk(disk.id); } }
+                                    disk-ta := TouchArea { clicked => { root.select-disk(disk.id); } }
                                 }
                             }
                         }
@@ -714,7 +714,7 @@ export component InstallerWindow inherits Window {
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
-                                fs-ta := TouchArea { clicked => { InstallerState.set-fs(fs); } }
+                                fs-ta := TouchArea { clicked => { root.set-fs(fs); } }
                             }
                         }
 
@@ -755,7 +755,7 @@ export component InstallerWindow inherits Window {
                                     }
                                 }
                             }
-                            real-ta := TouchArea { clicked => { InstallerState.toggle-real(); } }
+                            real-ta := TouchArea { clicked => { root.toggle-real(); } }
                         }
                     }
 
@@ -827,7 +827,7 @@ export component InstallerWindow inherits Window {
                                             }
                                         }
                                     }
-                                    de-ta := TouchArea { clicked => { InstallerState.select-de(d.id); } }
+                                    de-ta := TouchArea { clicked => { root.select-de(d.id); } }
                                 }
                             }
                         }
@@ -905,7 +905,7 @@ export component InstallerWindow inherits Window {
                                             Text { text: ex.hint; color: Palette.muted; font-size: 9px; horizontal-alignment: left; }
                                         }
                                     }
-                                    ex-ta := TouchArea { clicked => { InstallerState.toggle-extra(ex.id); } }
+                                    ex-ta := TouchArea { clicked => { root.toggle-extra(ex.id); } }
                                 }
                                 Rectangle { vertical-stretch: 1; background: transparent; }
                                 Rectangle {

@@ -412,13 +412,34 @@ pub fn run(gui_real: bool) -> anyhow::Result<()> {
         let weak = ui.as_weak();
         ui.on_reboot(move || {
             if let Some(ui) = weak.upgrade() {
-                if ui.global::<InstallerState>().get_real_mode() {
-                    // Извлекаем установочный носитель, чтобы после перезагрузки
-                    // компьютер загрузился с диска, а не снова с ISO.
-                    let _ = std::process::Command::new("sh")
-                        .arg("-c")
-                        .arg("for d in /dev/sr0 /dev/sr1 /dev/sr2 /dev/sr3 /dev/cdrom; do [ -e \"$d\" ] || continue; eject -m \"$d\" 2>/dev/null || eject \"$d\" 2>/dev/null; done; sleep 1; systemctl reboot")
-                        .spawn();
+                let g = ui.global::<InstallerState>();
+                if g.get_real_mode() {
+                    g.set_status("Перезагрузка…".into());
+                    // Перезагрузка не должна зависеть от извлечения ISO: eject запускаем
+                    // в фоне (может подвиснуть на занятом приводе), затем systemctl reboot,
+                    // а если systemd не перезагрузил — принудительный reboot -f / sysrq.
+                    std::thread::spawn(|| {
+                        use std::process::Command;
+                        let _ = Command::new("sh")
+                            .arg("-c")
+                            .arg("(for d in /dev/sr0 /dev/sr1 /dev/sr2 /dev/cdrom; do [ -e \"$d\" ] || continue; timeout 2 eject \"$d\" >/dev/null 2>&1 || true; done) >/dev/null 2>&1 &")
+                            .status();
+                        std::thread::sleep(std::time::Duration::from_millis(200));
+                        let ok = Command::new("systemctl")
+                            .args(["reboot", "--no-block"])
+                            .status()
+                            .map(|s| s.success())
+                            .unwrap_or(false);
+                        if !ok {
+                            let _ = Command::new("systemctl").arg("reboot").status();
+                        }
+                        std::thread::sleep(std::time::Duration::from_secs(4));
+                        // Последний рубеж: если система всё ещё здесь — жёсткая перезагрузка.
+                        let _ = Command::new("sh")
+                            .arg("-c")
+                            .arg("reboot -f 2>/dev/null || echo b > /proc/sysrq-trigger")
+                            .status();
+                    });
                 }
             }
         });

@@ -18,7 +18,7 @@ def main():
     idx = json.load(open(INDEX))
     have = {p["name"]: p for p in idx["packages"]}
     m = dict(have["axyevsi-installer"])
-    m["version"] = "0.2.1"
+    m["version"] = "0.2.2"
     m["release"] = 1
     old_m = have["axyevsi-installer"]
     old_file = os.path.join(REPO, f"axyevsi-installer-{old_m['version']}-{old_m['release']}.axy")
