@@ -45,6 +45,9 @@ case "$DESK" in
     /usr/bin/xyevi-shell dock > /tmp/xyevi-dock.log 2>&1 &
     sleep 1
     /usr/bin/xyevi-shell > /tmp/xyevi-shell.log 2>&1 &
+    sleep 1
+    # приветственная карточка горячих клавиш (закрывается любой клавишей/кликом)
+    /usr/bin/xyevi-shell hotkeys > /tmp/xyevi-hotkeys.log 2>&1 &
     wait
     ;;
 esac

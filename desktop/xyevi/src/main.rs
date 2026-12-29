@@ -1,4 +1,4 @@
-//! xyevi — оконный менеджер axyevsi (X11, чистый Rust через x11rb).
+﻿//! xyevi — оконный менеджер axyevsi (X11, чистый Rust через x11rb).
 //!
 //! Три режима раскладки:
 //!   * Tiling   — обычный тайлинг («оконник», master + stack);
@@ -70,6 +70,8 @@ struct Wm {
     canvas_zoom: f32,
     canvas_init: bool,
     overview_prev: Option<(i32, i32, f32)>,
+    /// Перетаскивание холста левой кнопкой мыши: последняя позиция указателя.
+    canvas_drag: Option<(i16, i16)>,
 }
 
 impl Wm {
@@ -82,6 +84,7 @@ impl Wm {
         let event_mask = EventMask::SUBSTRUCTURE_REDIRECT
             | EventMask::SUBSTRUCTURE_NOTIFY
             | EventMask::BUTTON_PRESS
+            | EventMask::BUTTON_RELEASE
             | EventMask::POINTER_MOTION;
         conn.change_window_attributes(
             root,
@@ -152,6 +155,7 @@ impl Wm {
             canvas_zoom: 1.0,
             canvas_init: false,
             overview_prev: None,
+            canvas_drag: None,
         };
         wm.rebuild_keymap()?;
         wm.grab_keys()?;
@@ -177,6 +181,8 @@ impl Wm {
                 Event::DestroyNotify(e) => self.on_unmap(e.window)?,
                 Event::KeyPress(e) => self.on_key(e)?,
                 Event::ButtonPress(e) => self.on_button(e)?,
+                Event::ButtonRelease(e) => self.on_button_release(e),
+                Event::MotionNotify(e) => self.on_motion(e),
                 Event::EnterNotify(e) => self.focus(e.event)?,
                 Event::ClientMessage(e) => self.on_client_message(&e)?,
                 Event::MappingNotify(_) => {
@@ -198,9 +204,11 @@ impl Wm {
             (s.width_in_pixels as i32, s.height_in_pixels as i32)
         };
         if title == "xyevi-wallpaper" {
+            // Клики по фону нужны WM для панорамы холста (canvas), но не мешают окну обоев.
             let _ = self.conn.change_window_attributes(
                 win,
-                &ChangeWindowAttributesAux::new().event_mask(EventMask::NO_EVENT),
+                &ChangeWindowAttributesAux::new()
+                    .event_mask(EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE),
             );
             let aux = ConfigureWindowAux::new()
                 .x(0)
@@ -211,6 +219,17 @@ impl Wm {
                 .stack_mode(StackMode::BELOW);
             self.conn.configure_window(win, &aux)?;
             self.conn.map_window(win)?;
+            // Обои не принимают ввод: пустая input-форма пропускает клики мыши
+            // сквозь окно обоев к корню — так работает перетаскивание холста (canvas).
+            let _ = self.conn.shape_rectangles(
+                SO::SET,
+                SK::INPUT,
+                ClipOrdering::UNSORTED,
+                win,
+                0,
+                0,
+                &[],
+            );
             if !self.backgrounds.contains(&win) {
                 self.backgrounds.push(win);
             }
@@ -284,6 +303,7 @@ impl Wm {
             || title == "xyevi-info"
             || title == "xyevi-sidebar"
             || title == "xyevi-power"
+            || title == "xyevi-hotkeys"
         {
             let _ = self.conn.change_window_attributes(
                 win,
@@ -299,6 +319,8 @@ impl Wm {
                 ((sw - w - 20).max(8), (self.top_inset + 10).max(8))
             } else if title == "xyevi-power" {
                 ((sw - w - 32).max(8), (self.top_inset + 4).max(8))
+            } else if title == "xyevi-hotkeys" {
+                (((sw - w) / 2).max(8), ((sh - h) / 2).max(8))
             } else {
                 ((sw - w - 28).max(8), (sh - h - 94).max(8))
             };
@@ -315,6 +337,7 @@ impl Wm {
                 "xyevi-launcher" => (6, 20),
                 "xyevi-info" => (6, 18),
                 "xyevi-sidebar" => (4, 20),
+                "xyevi-hotkeys" => (6, 22),
                 _ => (4, 18), // xyevi-power
             };
             self.shape_round(win, w, h, ins, rad);
@@ -337,7 +360,9 @@ impl Wm {
             &ChangeWindowAttributesAux::new().event_mask(
                 EventMask::ENTER_WINDOW
                     | EventMask::PROPERTY_CHANGE
-                    | EventMask::FOCUS_CHANGE,
+                    | EventMask::FOCUS_CHANGE
+                    | EventMask::BUTTON_PRESS
+                    | EventMask::BUTTON_RELEASE,
             ),
         )?;
         self.conn.map_window(win)?;
@@ -499,8 +524,60 @@ impl Wm {
         // Клик по окну (в т.ч. по рамке) — фокус.
         if e.detail == 1 {
             self.focus(e.event)?;
+            // Холст (canvas): зажать ЛКМ и тянуть — панорама камеры.
+            // Клики по панели/доку/плавающим окнам шелла холст не двигают.
+            if self.mode == Mode::Canvas
+                && (e.event == self.root || self.backgrounds.contains(&e.event))
+            {
+                if let Ok(cookie) = self.conn.query_pointer(self.root) {
+                    if let Ok(r) = cookie.reply() {
+                        self.canvas_drag = Some((r.root_x, r.root_y));
+                    }
+                }
+                // Захватываем указатель: окна клиентов (winit) сами слушают движение
+                // мыши, поэтому без grab события MotionNotify до WM не доходят.
+                let _ = self.conn.grab_pointer(
+                    false,
+                    self.root,
+                    EventMask::BUTTON_MOTION | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION,
+                    GrabMode::ASYNC,
+                    GrabMode::ASYNC,
+                    x11rb::NONE,
+                    x11rb::NONE,
+                    x11rb::CURRENT_TIME,
+                );
+                let _ = self.conn.flush();
+            }
         }
         Ok(())
+    }
+
+    fn on_button_release(&mut self, e: ButtonReleaseEvent) {
+        if e.detail == 1 && self.canvas_drag.take().is_some() {
+            let _ = self.conn.ungrab_pointer(x11rb::CURRENT_TIME);
+            let _ = self.conn.flush();
+        }
+    }
+
+    fn on_motion(&mut self, e: MotionNotifyEvent) {
+        if self.mode != Mode::Canvas {
+            self.canvas_drag = None;
+            return;
+        }
+        if let Some((lx, ly)) = self.canvas_drag {
+            let dx = e.root_x as i32 - lx as i32;
+            let dy = e.root_y as i32 - ly as i32;
+            if dx != 0 || dy != 0 {
+                self.canvas_drag = Some((e.root_x, e.root_y));
+                // Контент следует за курсором: экранный сдвиг переводим в мировые координаты.
+                let wx = (dx as f32 / self.canvas_zoom).round() as i32;
+                let wy = (dy as f32 / self.canvas_zoom).round() as i32;
+                self.camera_x -= wx;
+                self.camera_y -= wy;
+                self.overview_prev = None;
+                let _ = self.arrange();
+            }
+        }
     }
 
     /// Команда от шелла через IPC (передана как ClientMessage).
@@ -837,12 +914,14 @@ impl Wm {
             .iter()
             .filter(|w| {
                 !is_t(w, "xyevi-info") && !is_t(w, "xyevi-sidebar") && !is_t(w, "xyevi-power")
+                    && !is_t(w, "xyevi-hotkeys")
             })
             .cloned()
             .collect();
         order.extend(fl.iter().filter(|w| is_t(w, "xyevi-info")).cloned());
         order.extend(fl.iter().filter(|w| is_t(w, "xyevi-sidebar")).cloned());
         order.extend(fl.iter().filter(|w| is_t(w, "xyevi-power")).cloned());
+        order.extend(fl.iter().filter(|w| is_t(w, "xyevi-hotkeys")).cloned());
         for w in order {
             let _ = self.conn.configure_window(
                 w,

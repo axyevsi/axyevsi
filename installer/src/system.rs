@@ -272,7 +272,7 @@ impl Installer for RealSystem {
     }
 
     fn write_os_release(&mut self, root: &Path) -> Result<()> {
-        let content = "NAME=\"axyevsi\"\nID=axyevsi\nPRETTY_NAME=\"axyevsi Linux\"\nVERSION=\"0.2 (wine)\"\nVERSION_ID=\"0.2\"\nHOME_URL=\"https://axyevsi.org\"\nANSI_COLOR=\"1;35\"\n";
+        let content = "NAME=\"axyevsi\"\nID=axyevsi\nPRETTY_NAME=\"axyevsi Linux\"\nVERSION=\"0.2.1 (wine)\"\nVERSION_ID=\"0.2.1\"\nHOME_URL=\"https://axyevsi.org\"\nANSI_COLOR=\"1;35\"\n";
         self.write_file(root, "etc/os-release", content)
     }
 

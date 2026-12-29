@@ -1,0 +1,128 @@
+// Конфигурация оконного менеджера xyevi (axyevsi).
+// Пользовательский путь: ~/.config/xyevi/config.kdl
+// Системный (если пользовательского нет): /etc/xyevi/config.kdl
+// Клавиша Mod = Super (Windows). Бинды в духе Niri.
+
+mode "tiling"
+
+gaps {
+    inner 8
+    outer 12
+}
+
+border {
+    width 2
+    active "#D98A9B"
+    inactive "#4A3A40"
+}
+
+layout {
+    master_factor 0.6
+    smart_gaps true
+}
+
+workspaces 9
+
+// Кейбинды. Формат: узел "Mod+Клавиша" с дочерним действием.
+binds {
+    // Терминал: xfce4-terminal, если установлен, иначе xterm в палитре wine
+    "Mod+T" {
+        spawn "if command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal; else exec xterm -bg '#1B0710' -fg '#F2D9E0'; fi"
+    }
+    "Mod+Return" {
+        spawn "if command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal; else exec xterm -bg '#1B0710' -fg '#F2D9E0'; fi"
+    }
+    // Меню приложений (лаунчер xyevi-shell, как fuzzel/rofi)
+    "Mod+D" {
+        spawn "xyevi-shell launcher"
+    }
+    "Mod+Q" {
+        close-window
+    }
+
+    "Mod+J" {
+        focus-next
+    }
+    "Mod+K" {
+        focus-prev
+    }
+    "Mod+Shift+J" {
+        move-next
+    }
+    "Mod+Shift+K" {
+        move-prev
+    }
+
+    "Mod+1" {
+        workspace 1
+    }
+    "Mod+2" {
+        workspace 2
+    }
+    "Mod+3" {
+        workspace 3
+    }
+    "Mod+4" {
+        workspace 4
+    }
+    "Mod+5" {
+        workspace 5
+    }
+    "Mod+6" {
+        workspace 6
+    }
+    "Mod+7" {
+        workspace 7
+    }
+    "Mod+8" {
+        workspace 8
+    }
+    "Mod+9" {
+        workspace 9
+    }
+
+    "Mod+Shift+1" {
+        move-to-workspace 1
+    }
+    "Mod+Shift+2" {
+        move-to-workspace 2
+    }
+    "Mod+Shift+3" {
+        move-to-workspace 3
+    }
+    "Mod+Shift+4" {
+        move-to-workspace 4
+    }
+    "Mod+Shift+5" {
+        move-to-workspace 5
+    }
+    "Mod+Shift+6" {
+        move-to-workspace 6
+    }
+    "Mod+Shift+7" {
+        move-to-workspace 7
+    }
+    "Mod+Shift+8" {
+        move-to-workspace 8
+    }
+    "Mod+Shift+9" {
+        move-to-workspace 9
+    }
+
+    "Mod+R" {
+        mode "tiling"
+    }
+    "Mod+A" {
+        mode "canvas"
+    }
+    "Mod+S" {
+        mode "scroll"
+    }
+
+    "Mod+Shift+R" {
+        reload
+    }
+    "Mod+Shift+E" {
+        quit
+    }
+}

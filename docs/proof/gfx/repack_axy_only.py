@@ -18,6 +18,10 @@ def main():
     idx = json.load(open(INDEX))
     have = {p["name"]: p for p in idx["packages"]}
     m = dict(have["axy"])
+    m["version"] = "0.2.1"
+    m["release"] = 1
+    old_m = have["axy"]
+    old_file = os.path.join(REPO, f"axy-{old_m['version']}-{old_m['release']}.axy")
     shutil.rmtree(STAGE, ignore_errors=True)
     payload = os.path.join(STAGE, "axy", "payload")
     os.makedirs(os.path.join(payload, "usr/bin"))
@@ -37,6 +41,8 @@ def main():
     for f in os.listdir(TMP_REPO):
         if f.endswith(".axy"):
             shutil.copy2(os.path.join(TMP_REPO, f), os.path.join(REPO, f))
+    if old_m["version"] != m["version"] and os.path.exists(old_file):
+        os.remove(old_file)
     json.dump(idx, open(INDEX, "w"), ensure_ascii=False, indent=2)
     print("MERGED axy index=", len(idx["packages"]))
 

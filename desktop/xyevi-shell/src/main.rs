@@ -24,6 +24,7 @@ fn main() -> Result<()> {
         "dock" => run_dock(),
         "sidebar" => run_sidebar(),
         "power" => run_power(),
+        "hotkeys" => run_hotkeys(),
         "info" => run_info(),
         "wallpaper" => run_wallpaper(),
         "demo" => run_demo(),
@@ -381,6 +382,27 @@ fn run_demo2() -> Result<()> {
         spawn_self("sidebar");
     });
     run_panel()
+}
+
+/// Приветственная карточка горячих клавиш (как в Niri): закрывается любой клавишей или кликом.
+fn run_hotkeys() -> Result<()> {
+    let ui = Hotkeys::new()?;
+    ui.on_dismiss(|| {
+        let _ = slint::quit_event_loop();
+    });
+    let _ = ui.show();
+    {
+        let w = ui.as_weak();
+        let t = slint::Timer::default();
+        t.start(slint::TimerMode::SingleShot, Duration::from_millis(30), move || {
+            if let Some(ui) = w.upgrade() {
+                ui.set_anim(1.0);
+            }
+        });
+        std::mem::forget(t);
+    }
+    ui.run()?;
+    Ok(())
 }
 
 fn run_power() -> Result<()> {

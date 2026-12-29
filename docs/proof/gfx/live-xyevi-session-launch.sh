@@ -68,6 +68,9 @@ else
     /usr/bin/xyevi-shell > /tmp/xyevi-shell.log 2>&1 &
   fi
   sleep 1
+  # приветственная карточка горячих клавиш (закрывается любой клавишей/кликом)
+  /usr/bin/xyevi-shell hotkeys > /tmp/xyevi-hotkeys.log 2>&1 &
+  sleep 1
   xterm -bg '#1B0710' -fg '#F2D9E0' -fa "DejaVu Sans Mono" -fs 10 -geometry 92x30 -e /usr/bin/bash -c 'L=/usr/share/axyevsi/ascii/logo-ansi.txt; if [ -f "$L" ]; then /usr/bin/fastfetch --logo "$L" --color-keys "#A83D5A" --color-title "#D04D6D" --color-separator "#7A1F3D"; else /usr/bin/fastfetch; fi; exec /usr/bin/bash' > /tmp/xterm.log 2>&1 &
 fi
 log "clients spawned"

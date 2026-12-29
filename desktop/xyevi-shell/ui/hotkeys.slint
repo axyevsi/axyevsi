@@ -1,0 +1,213 @@
+// Приветственная карточка горячих клавиш xyevi (в духе Niri):
+// показывается при входе в рабочий стол, закрывается любой клавишей или кликом.
+import "fonts/InfinixDisplay-Regular.ttf";
+import { Palette } from "panel.slint";
+import { VIcon } from "icons.slint";
+
+component KeyBadge inherits Rectangle {
+    in property <string> label: "";
+    height: 26px;
+    border-radius: 8px;
+    background: Palette.card-hi;
+    border-width: 1px;
+    border-color: #5A1E33;
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        alignment: center;
+        Text {
+            text: root.label;
+            color: Palette.strong;
+            font-family: "DejaVu Sans Mono";
+            font-size: 11px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component BindRow inherits HorizontalLayout {
+    in property <string> keys: "";
+    in property <string> what: "";
+    height: 28px;
+    spacing: 10px;
+    alignment: start;
+    cross-axis-alignment: center;
+    KeyBadge { label: root.keys; }
+    Text {
+        text: root.what;
+        color: Palette.accent-hi;
+        font-size: 12px;
+        horizontal-stretch: 1;
+        vertical-alignment: center;
+    }
+}
+
+component SectionTitle inherits Text {
+    color: Palette.logo;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    horizontal-alignment: left;
+}
+
+export component Hotkeys inherits Window {
+    title: "xyevi-hotkeys";
+    width: 980px;
+    height: 590px;
+    default-font-family: "Infinix Display";
+    background: #11030A;
+
+    in-out property <float> anim: 0.0;
+    callback dismiss();
+
+    Rectangle {
+        x: 5px;
+        y: 5px + (1.0 - root.anim) * 24px;
+        width: parent.width - 10px;
+        height: parent.height - 10px;
+        border-radius: 22px;
+        border-width: 1px;
+        border-color: #4A1020;
+        background: @linear-gradient(165deg, #2C0C17 0%, #1B0610 60%, #13040B 100%);
+        clip: true;
+        animate y { duration: 240ms; easing: ease-out; }
+
+        VerticalLayout {
+            padding: 22px;
+            spacing: 12px;
+
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                cross-axis-alignment: center;
+                Rectangle {
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 12px;
+                    background: @linear-gradient(135deg, #A83D5A 0%, #7A1F3D 100%);
+                    VIcon {
+                        x: 11px;
+                        y: 11px;
+                        sz: 18px;
+                        tint: Palette.strong;
+                        d: "M 3 6 H 21 V 18 H 3 Z M 7 10 H 8 M 11 10 H 12 M 15 10 H 16 M 7 14 H 17";
+                    }
+                }
+                VerticalLayout {
+                    spacing: 2px;
+                    Text {
+                        text: "ГОРЯЧИЕ КЛАВИШИ";
+                        color: Palette.strong;
+                        font-size: 20px;
+                        font-weight: 700;
+                    }
+                    Text {
+                        text: "xyevi · рабочий стол axyevsi";
+                        color: Palette.accent-hi;
+                        font-size: 12px;
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 14px;
+
+                // Левая колонка — основные бинды
+                Rectangle {
+                    horizontal-stretch: 1;
+                    border-radius: 14px;
+                    background: #1D0811cc;
+                    border-width: 1px;
+                    border-color: #40182A;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 5px;
+                        alignment: start;
+                        SectionTitle { text: "ОСНОВНЫЕ"; }
+                        BindRow { keys: "SUPER + T"; what: "Терминал"; }
+                        BindRow { keys: "SUPER + D"; what: "Меню приложений (лаунчер)"; }
+                        BindRow { keys: "SUPER + Q"; what: "Закрыть активное окно"; }
+                        BindRow { keys: "SUPER + J / K"; what: "Следующее / предыдущее окно"; }
+                        BindRow { keys: "SUPER+SHIFT+J / K"; what: "Переставить окно"; }
+                        BindRow { keys: "SUPER + 1…9"; what: "Рабочий стол 1–9"; }
+                        BindRow { keys: "SUPER+SHIFT+1…9"; what: "Перенести окно на рабочий стол"; }
+                        BindRow { keys: "SUPER + R / A / S"; what: "Тайлинг · холст · прокрутка"; }
+                        BindRow { keys: "SUPER + SHIFT + R"; what: "Перечитать конфиг"; }
+                        BindRow { keys: "SUPER + SHIFT + E"; what: "Выйти из оконного менеджера"; }
+                    }
+                }
+
+                // Правая колонка — холст
+                Rectangle {
+                    horizontal-stretch: 1;
+                    border-radius: 14px;
+                    background: #1D0811cc;
+                    border-width: 1px;
+                    border-color: #40182A;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 5px;
+                        alignment: start;
+                        SectionTitle { text: "ХОЛСТ (CANVAS)"; }
+                        BindRow { keys: "ЛКМ + ТЯНУТЬ"; what: "Перемещение по холсту мышью"; }
+                        BindRow { keys: "SUPER + ←↑↓→"; what: "Панорама холста (или HJKL)"; }
+                        BindRow { keys: "SUPER+SHIFT+←↑↓→"; what: "Двигать активное окно"; }
+                        BindRow { keys: "SUPER + = / −"; what: "Приблизить / отдалить"; }
+                        BindRow { keys: "SUPER + O"; what: "Обзор всех окон / возврат"; }
+                        SectionTitle { text: "ПОДСКАЗКА"; }
+                        Text {
+                            text: "Включается по SUPER + A. Тяните фон левой кнопкой мыши, масштаб — SUPER + = / −, обзор — SUPER + O (повторно — возврат).";
+                            color: Palette.accent-hi;
+                            font-size: 12px;
+                            horizontal-stretch: 1;
+                            horizontal-alignment: left;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: "Закрыть — любая клавиша или клик.";
+                            color: Palette.logo;
+                            font-size: 12px;
+                            horizontal-stretch: 1;
+                            horizontal-alignment: left;
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 8px;
+                VIcon {
+                    sz: 15px;
+                    tint: Palette.accent-hi;
+                    d: "M 12 2 A 10 10 0 1 0 12 22 A 10 10 0 1 0 12 2 M 12 7 V 12 L 15 15";
+                }
+                Text {
+                    text: "Нажмите любую клавишу или кликните мышью, чтобы закрыть";
+                    color: Palette.accent-hi;
+                    font-size: 12px;
+                }
+            }
+        }
+    }
+
+    // Любая клавиша или клик закрывает подсказку
+    focus := FocusScope {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        init => { self.focus(); }
+        key-pressed(event) => {
+            root.dismiss();
+            return accept;
+        }
+        TouchArea {
+            width: 100%;
+            height: 100%;
+            clicked => { root.dismiss(); }
+        }
+    }
+}

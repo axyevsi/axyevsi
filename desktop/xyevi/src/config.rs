@@ -125,8 +125,11 @@ impl Default for XyeviConfig {
     fn default() -> Self {
         let mut binds = Vec::new();
         use Action::*;
+        let term = "if command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal; else exec xterm -bg '#1B0710' -fg '#F2D9E0'; fi";
         let def: &[(&str, Action)] = &[
-            ("Mod+Return", Spawn("alacritty".into())),
+            ("Mod+T", Spawn(term.into())),
+            ("Mod+Return", Spawn(term.into())),
+            ("Mod+D", Spawn("xyevi-shell launcher".into())),
             ("Mod+Q", CloseWindow),
             ("Mod+J", FocusNext),
             ("Mod+K", FocusPrev),
@@ -193,11 +196,17 @@ impl XyeviConfig {
 
     pub fn load() -> Result<Self> {
         let path = Self::path();
-        if !path.exists() {
-            return Ok(Self::default());
+        if path.exists() {
+            let text = std::fs::read_to_string(&path)?;
+            return Self::parse(&text);
         }
-        let text = std::fs::read_to_string(&path)?;
-        Self::parse(&text)
+        // Системный конфиг (ставится пакетом xyevi/axyevsi-session) — если нет пользовательского.
+        let system = PathBuf::from("/etc/xyevi/config.kdl");
+        if system.exists() {
+            let text = std::fs::read_to_string(&system)?;
+            return Self::parse(&text);
+        }
+        Ok(Self::default())
     }
 
     pub fn parse(text: &str) -> Result<Self> {
@@ -410,7 +419,8 @@ mod tests {
         assert!(c.binds.len() >= 20);
         assert!(c.binds.iter().any(|b| b.action == Action::SetMode(Mode::Canvas)));
         assert!(c.binds.iter().any(|b| b.action == Action::MoveToWorkspace(1)));
-        assert!(c.binds.iter().any(|b| matches!(&b.action, Action::Spawn(s) if s == "alacritty")));
+        assert!(c.binds.iter().any(|b| matches!(&b.action, Action::Spawn(s) if s.contains("xfce4-terminal"))));
+        assert!(c.binds.iter().any(|b| matches!(&b.action, Action::Spawn(s) if s == "xyevi-shell launcher")));
     }
 
     #[test]

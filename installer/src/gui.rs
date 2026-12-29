@@ -413,7 +413,12 @@ pub fn run(gui_real: bool) -> anyhow::Result<()> {
         ui.on_reboot(move || {
             if let Some(ui) = weak.upgrade() {
                 if ui.global::<InstallerState>().get_real_mode() {
-                    let _ = std::process::Command::new("systemctl").arg("reboot").spawn();
+                    // Извлекаем установочный носитель, чтобы после перезагрузки
+                    // компьютер загрузился с диска, а не снова с ISO.
+                    let _ = std::process::Command::new("sh")
+                        .arg("-c")
+                        .arg("for d in /dev/sr0 /dev/sr1 /dev/sr2 /dev/sr3 /dev/cdrom; do [ -e \"$d\" ] || continue; eject -m \"$d\" 2>/dev/null || eject \"$d\" 2>/dev/null; done; sleep 1; systemctl reboot")
+                        .spawn();
                 }
             }
         });

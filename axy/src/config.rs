@@ -59,5 +59,5 @@ impl Config {
 }
 
 fn default_repos() -> Vec<String> {
-    vec!["https://repo.axyevsi.org/x86_64".to_string()]
+    vec!["https://github.com/axyevsi/axyevsi-repo/releases/download/rolling".to_string()]
 }
