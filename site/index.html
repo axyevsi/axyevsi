@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>axyevsi — две системы: Linux и Windows</title>
-<meta name="description" content="Две системы axyevsi: независимый Linux 4.1 с собственным ядром и рабочим столом xyevi и axyevsi Windows 1.0 — сборка Windows 11 IoT Enterprise LTSC 2024 с тайловым рабочим столом. Выберите свою.">
+<meta name="description" content="Две системы axyevsi: независимый Linux v0.2.2 с собственным ядром и рабочим столом xyevi и AXYEVSI WINDOWS v1.0 — сборка Windows 11 IoT Enterprise LTSC 2024 с тайловым рабочим столом. Бесплатно, без ключей и подписок.">
 <meta property="og:title" content="axyevsi — выберите систему">
-<meta property="og:description" content="Своя Linux-система и своя сборка Windows 11 в одном стиле. Обе бесплатны.">
+<meta property="og:description" content="Linux v0.2.2 и AXYEVSI WINDOWS v1.0 в одном стиле. Обе бесплатны.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://axyevsi.online/">
 <link rel="icon" type="image/png" href="assets/icon-256.png">
@@ -235,6 +235,16 @@
   .cross span{font:400 11px/1.6 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
   .cross svg{width:22px;height:22px;stroke:var(--rose);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 
+  .steps{list-style:none;counter-reset:s;display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:3px;overflow:hidden;margin-top:26px}
+  .steps li{counter-increment:s;background:var(--bg);padding:16px 18px;display:grid;grid-template-columns:28px 1fr;gap:12px}
+  .steps li::before{content:counter(s,decimal-leading-zero);font:400 11px/1.7 var(--mono);color:var(--accent);letter-spacing:.08em}
+  .steps h4{font-size:13.5px;font-weight:600;margin-bottom:4px}
+  .steps p{font-size:12.5px;line-height:1.55;color:var(--muted)}
+  .steps code{font:400 11px/1.5 var(--mono);color:var(--rose);word-break:break-all}
+  .warn{margin-top:16px;border-left:2px solid var(--accent);padding:12px 14px;background:rgba(168,61,90,.10);border-radius:2px;font-size:12.5px;line-height:1.6;color:var(--muted)}
+  .warn b{color:var(--cream);font-weight:600}
+  .hash{font:400 10.5px/1.7 var(--mono);color:var(--rose);word-break:break-all;letter-spacing:.02em}
+
   /* ---------- final ---------- */
   .final{position:relative;overflow:hidden;border-top:1px solid var(--line);padding:104px 0 90px}
   .final::before{content:"";position:absolute;inset:0;background:radial-gradient(700px 380px at 50% 120%, rgba(168,61,90,.30), transparent 70%);pointer-events:none}
@@ -407,16 +417,16 @@
       <a class="half half-linux reveal" href="#/linux" data-route="/linux">
         <div class="half-top">
           <span class="half-idx">01 / linux</span>
-          <span class="half-state"><i></i>доступна</span>
+          <span class="half-state"><i></i>v0.2.2 · rolling</span>
         </div>
         <div class="half-main">
           <span class="half-kicker">выберите систему</span>
-          <div class="half-name">axyevsi<em>linux · версия 4.1</em></div>
-          <p class="half-desc">Независимый дистрибутив: собственное ядро, пакетный менеджер axy и тайловый рабочий стол xyevi на Rust.</p>
+          <div class="half-name">axyevsi<em>linux · v0.2.2</em></div>
+          <p class="half-desc">Независимый дистрибутив: собственное ядро, пакетный менеджер axy и рабочий стол xyevi на Rust + Slint — док, хоткеи, системный монитор.</p>
           <div class="prev">
             <div class="term" aria-label="Пример работы системы">
               <span class="l"><b>user@axyevsi</b>:<b>~</b>$ fastfetch</span>
-              <span class="l"><span class="k">OS</span>      axyevsi 4.1 x86_64</span>
+              <span class="l"><span class="k">OS</span>      axyevsi 0.2.2 x86_64</span>
               <span class="l"><span class="k">Kernel</span>  7.3.11-axyevsi</span>
               <span class="l"><span class="k">Packages</span> 441 (axy)</span>
               <span class="l"><span class="k">WM</span>      xyevi (Rust + Slint)</span>
@@ -427,7 +437,7 @@
         <div class="half-bottom">
           <div class="half-rows">
             <div class="hrow"><span>Ядро</span><b>7.3.11-axyevsi</b></div>
-            <div class="hrow"><span>Пакеты</span><b>441 · axy</b></div>
+            <div class="hrow"><span>Релизы</span><b>v0.2.2 · v0.2.0 · rolling</b></div>
             <div class="hrow"><span>Цена</span><b>бесплатно</b></div>
           </div>
           <div class="half-cta">Открыть систему
@@ -524,11 +534,11 @@
       <div class="wrap">
         <img src="assets/mark.png" alt="">
         <h2>Две системы —<br>один стиль.</h2>
-        <p>Linux 4.1 уже стабилен, axyevsi Windows 1.0 — первый публичный выпуск. Обе системы бесплатны.</p>
+        <p>Linux v0.2.2 — рабочий релиз с установщиком и своим рабочим столом. AXYEVSI WINDOWS v1.0 — первый публичный выпуск. Обе системы бесплатны, без ключей и подписок.</p>
         <div class="cta">
           <a class="btn btn-primary" href="https://github.com/axyevsi/axyevsi/releases/latest">
             <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19h14"/></svg>
-            Скачать Linux 4.1
+            Скачать Linux v0.2.2
           </a>
           <a class="btn btn-primary" href="https://github.com/axyevsi/axyevsi-windows/releases/tag/v1.0">
             <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19h14"/></svg>
@@ -551,17 +561,17 @@
           <svg viewBox="0 0 24 24"><path d="M19 12H6m0 0 5-5m-5 5 5 5"/></svg>
           все системы
         </a>
-        <span class="eyebrow"><i></i>axyevsi linux · 4.1 stable</span>
+        <span class="eyebrow"><i></i>axyevsi linux · v0.2.2 stable</span>
         <h1>Linux, собранный независимо.</h1>
-        <p class="pl">Не производная Ubuntu или Arch. <b>Собственное ядро</b>, собственный менеджер пакетов и рабочий стол, написанный на Rust. Система целиком помещается на live-носитель и ставится за несколько минут.</p>
+        <p class="pl">Не производная Ubuntu или Arch. <b>Собственное ядро 7.3.11-axyevsi</b>, пакетный менеджер <b>axy</b> с репозиторием на 441 пакет и рабочий стол <b>xyevi</b> на Rust + Slint: док, хоткеи, системный монитор. Система помещается на live-носитель и ставится за несколько минут.</p>
         <div class="cta">
           <a class="btn btn-primary" href="https://github.com/axyevsi/axyevsi/releases/latest">
             <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19h14"/></svg>
-            Скачать live ISO
+            Скачать v0.2.2
           </a>
-          <a class="btn btn-ghost" href="https://github.com/axyevsi/axyevsi/releases/latest">
+          <a class="btn btn-ghost" href="https://github.com/axyevsi/axyevsi/releases">
             <svg viewBox="0 0 24 24"><path d="M9 3h9a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6z"/><path d="M9 3v3H5"/></svg>
-            Заметки к выпуску
+            Все релизы
           </a>
         </div>
       </div>
@@ -608,30 +618,30 @@
 
           <aside class="spec reveal d1">
             <div class="shead"><span>система</span><b>stable</b></div>
-            <div class="srow"><span>Версия</span><b>4.1</b></div>
+            <div class="srow"><span>Версия</span><b>v0.2.2 «wine»</b></div>
+            <div class="srow"><span>Релизы</span><b>v0.2.2 · v0.2.0 · rolling</b></div>
             <div class="srow"><span>Ядро</span><b>7.3.11-axyevsi</b></div>
             <div class="srow"><span>Пакеты</span><b>441 · axy</b></div>
-            <div class="srow"><span>Рабочий стол</span><b>xyevi</b></div>
+            <div class="srow"><span>Рабочий стол</span><b>xyevi (Rust + Slint)</b></div>
             <div class="srow"><span>Загрузка</span><b>BIOS + UEFI</b></div>
-            <div class="srow"><span>Размер ISO</span><b>≈ 1 ГБ</b></div>
             <div class="srow" style="border-bottom:0"><span>Цена</span><b>бесплатно</b></div>
             <a class="btn btn-primary" href="https://github.com/axyevsi/axyevsi/releases/latest">
               <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19h14"/></svg>
-              Скачать ISO
+              Скачать v0.2.2
             </a>
-            <p class="note">Контрольные суммы и заметки к выпуску — на <a href="https://github.com/axyevsi/axyevsi/releases/latest">странице релиза</a>.</p>
+            <p class="note">Исходники — <a href="https://github.com/axyevsi/axyevsi">axyevsi/axyevsi</a>, пакетный репозиторий — <a href="https://github.com/axyevsi/axyevsi-repo">axyevsi-repo</a>.</p>
           </aside>
         </div>
 
         <div class="split" style="margin-top:64px">
           <div class="st reveal">
             <div class="st-head"><h3>Состояние</h3><span class="done">выпущена</span></div>
-            <p>Стабильный выпуск 4.1: ядро, пакеты, рабочий стол и установщик.</p>
+            <p>Рабочий релиз v0.2.2: новое ядро, исправление перезагрузки, новый загрузчик и рабочий стол.</p>
             <div class="prog">
               <div class="lbl"><span>готовность</span><b>100%</b></div>
               <div class="bar"><i data-w="100"></i></div>
             </div>
-            <div class="fine">441 пакет · ISO ≈ 1 ГБ · BIOS + UEFI</div>
+            <div class="fine">441 пакет · ядро 7.3.11 · BIOS + UEFI · установщик</div>
           </div>
           <div class="reveal d1">
             <span class="eyebrow"><i></i>требования</span>
@@ -665,7 +675,7 @@
         </a>
         <span class="eyebrow"><i></i>axyevsi windows · v1.0</span>
         <h1>Windows, пересобранный под себя.</h1>
-        <p class="pl"><b>axyevsi Windows</b> — кастомная сборка <b>Windows 11 IoT Enterprise LTSC 2024</b>: без рекламных приложений и телеметрии, с тайловым рабочим столом как в niri, виджетами и единым оформлением axyevsi. Сборка бесплатна, но <b>лицензия Windows 11 требуется</b>.</p>
+        <p class="pl"><b>AXYEVSI WINDOWS</b> — авторская сборка <b>Windows 11 IoT Enterprise LTSC 2024 (24H2, build 26100) x64</b> в том же стиле, что и Linux: тайловый рабочий стол как в niri, верхняя панель-виджет, лаунчер и виджеты. Скачивается <b>бесплатно, без ключей и подписок</b>.</p>
         <div class="cta">
           <a class="btn btn-primary" href="https://github.com/axyevsi/axyevsi-windows/releases/tag/v1.0">
             <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19h14"/></svg>
@@ -686,34 +696,34 @@
             <span class="eyebrow"><i></i>что внутри</span>
             <div class="feat" style="grid-template-columns:1fr 1fr;margin-top:26px">
               <div>
+                <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></svg>
+                <h4>Автоустановка</h4>
+                <p>Один ISO — и всё само: Autounattend размечает диск, ставит редакцию IoT Enterprise LTSC, создаёт аккаунт <span class="mono">axy</span> и настраивает систему без кликов.</p>
+              </div>
+              <div>
                 <svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h9M5 17h11"/><circle cx="18" cy="17" r="2.4"/></svg>
-                <h4>Чистый образ</h4>
-                <p>Windows 11 IoT Enterprise LTSC 2024 без Xbox, Bing, Copilot и рекомендаций в «Пуск».</p>
+                <h4>Чистая база</h4>
+                <p>Вырезаны телеметрия, реклама, лишние UWP-приложения и фоновые задачи. Store, Defender и обновления Windows остаются рабочими.</p>
               </div>
               <div>
                 <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M10 9v11"/></svg>
-                <h4>Тайловый рабочий стол</h4>
-                <p>GlazeWM раскладывает окна как niri, а панель задач заменяет верхний бар Zebar.</p>
+                <h4>Тайловый менеджер</h4>
+                <p>GlazeWM 3.10.1 раскладывает окна плиткой с зазорами 8&nbsp;px, как в niri. Всё с клавиатуры, модификатор — Alt.</p>
               </div>
               <div>
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16c4-2 6-5 6-8s-2-6-6-8z"/></svg>
-                <h4>Тема AXYEVSI</h4>
-                <p>Обои, брендинг установщика и оформление в палитре axyevsi.</p>
-              </div>
-              <div>
-                <svg viewBox="0 0 24 24"><path d="M4 18h16M6 14l4-4 3 3 5-6"/></svg>
-                <h4>Меньше фона</h4>
-                <p>Отключены телеметрия, лишние службы и задачи планировщика.</p>
+                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><circle cx="7" cy="16" r="2"/><circle cx="13" cy="16" r="2"/><circle cx="19" cy="16" r="2"/></svg>
+                <h4>Верхняя панель</h4>
+                <p>Zebar 3.3.1 с авторским паком <span class="mono">axyevsi/topbar</span>: часы, погода, CPU, RAM, сеть. Панель задач Windows скрыта.</p>
               </div>
               <div>
                 <svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h9M5 17h11"/><path d="m17 15 2 2-2 2"/></svg>
                 <h4>Лаунчер и виджеты</h4>
-                <p>Flow Launcher по Alt+Space, часы, система, сеть и диски на рабочем столе (Rainmeter).</p>
+                <p>Flow Launcher по Alt+Space, Rainmeter (illustro) с часами, системой, сетью и дисками в правом столбце, Windhawk для тонкой настройки интерфейса.</p>
               </div>
               <div>
-                <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></svg>
-                <h4>Автоустановка</h4>
-                <p>Ответный файл сам размечает диск, ставит систему и настраивает рабочий стол.</p>
+                <svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13 5l-2 14"/></svg>
+                <h4>Открытые скрипты</h4>
+                <p>Все PowerShell-скрипты и конфиги — в <span class="mono">axyevsi-repo.zip</span>: firstboot, debloat, tweaks, services, профили minimal / desktop / game, документация.</p>
               </div>
             </div>
           </div>
@@ -721,16 +731,16 @@
           <aside class="spec reveal d1">
             <div class="shead"><span>выпуск</span><b>v1.0</b></div>
             <div class="srow"><span>Основа</span><b>Windows 11 IoT Enterprise LTSC 2024</b></div>
-            <div class="srow"><span>Сборка</span><b>26100 · x86_64</b></div>
-            <div class="srow"><span>Рабочий стол</span><b>GlazeWM + Zebar</b></div>
+            <div class="srow"><span>Сборка</span><b>24H2 · 26100 · x64</b></div>
+            <div class="srow"><span>Рабочий стол</span><b>GlazeWM 3.10.1 + Zebar 3.3.1</b></div>
             <div class="srow"><span>Виджеты</span><b>Rainmeter · illustro</b></div>
-            <div class="srow"><span>Формат</span><b>ISO · 4,83 ГБ (3 части)</b></div>
-            <div class="srow" style="border-bottom:0"><span>Лицензия</span><b>нужен ключ MS</b></div>
+            <div class="srow"><span>Размер</span><b>4,83 ГБ · 3 части</b></div>
+            <div class="srow" style="border-bottom:0"><span>Цена</span><b>бесплатно · без ключей</b></div>
             <a class="btn btn-primary" href="https://github.com/axyevsi/axyevsi-windows/releases/tag/v1.0">
               <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19h14"/></svg>
               Скачать ISO v1.0
             </a>
-            <p class="note">Контрольные суммы и исходники — в <a href="https://github.com/axyevsi/axyevsi-windows">репозитории axyevsi-windows</a>. ISO скачивается тремя частями и собирается обратно командой <code style="font:400 11px/1.5 var(--mono);color:var(--rose)">copy /b part01+part02+part03</code>.</p>
+            <p class="note">В релизе три части ISO, <span class="mono">SHA256SUMS.txt</span> и <span class="mono">axyevsi-repo.zip</span> с исходниками сборки.</p>
           </aside>
         </div>
 
@@ -773,6 +783,52 @@
             </div>
             <p class="note" style="margin-top:12px;font:400 11px/1.6 var(--mono);color:var(--accent)">Схема рабочего стола: окна GlazeWM, верхний бар Zebar, виджеты Rainmeter</p>
           </div>
+        </div>
+
+        <div class="split" style="margin-top:76px">
+          <div class="reveal">
+            <span class="eyebrow"><i></i>установка</span>
+            <h2 style="font:400 clamp(26px,3.4vw,38px)/1.02 var(--display);letter-spacing:-.04em;margin-top:14px">Как поставить<br>AXYEVSI WINDOWS.</h2>
+            <ol class="steps">
+              <li>
+                <div>
+                  <h4>Скачать три части</h4>
+                  <p>С релиза v1.0: <code>part01</code>, <code>part02</code>, <code>part03</code> — 4,83 ГБ суммарно.</p>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h4>Склеить в один ISO</h4>
+                  <p>В cmd, из папки с частями: <code>copy /b axyevsi-win11-ltsc2024-x64.iso.part01+part02+part03 axyevsi-win11-ltsc2024-x64.iso</code></p>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h4>Сверить SHA-256</h4>
+                  <p>Сумма должна совпасть с <code>SHA256SUMS.txt</code>. Если нет — перекачайте часть, а не пишите флешку.</p>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h4>Записать на USB</h4>
+                  <p>Rufus или Ventoy, режим UEFI. Установка сама размечает диск и ставит систему.</p>
+                </div>
+              </li>
+            </ol>
+            <div class="warn"><b>Важно.</b> Установка стирает диск 0. На первом запуске нужен интернет — UI-стек ставится с GitHub. Автологин срабатывает дважды, дальше вход по паролю <b>Passw0rd2026</b> (аккаунт <span class="mono">axy</span>) — смените его сразу.</div>
+          </div>
+
+          <aside class="spec reveal d1">
+            <div class="shead"><span>образ</span><b>v1.0</b></div>
+            <div class="srow"><span>Размер ISO</span><b>4,83 ГБ · 5 067 276 288 байт</b></div>
+            <div class="srow"><span>Проверено в</span><b>VirtualBox · UEFI + TPM 2.0</b></div>
+            <div class="srow"><span>Минимум</span><b>UEFI · 4+ ГБ RAM · 40+ ГБ</b></div>
+            <div class="srow"><span>Аккаунт</span><b>axy · Passw0rd2026</b></div>
+            <div class="srow" style="border-bottom:0"><span>Обновления</span><b>Windows Update работает</b></div>
+            <p class="note">SHA-256 образа:<br><span class="hash">4CE9491724184A6B754F16E74ABA350D792ABF401446F5EBE534BA7941F2BDE7</span></p>
+            <a class="btn btn-ghost" href="https://github.com/axyevsi/axyevsi-windows"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M9 13h6"/></svg>Репозиторий и документация</a>
+            <p class="note">На холодном старте в VirtualBox может понадобиться F12 (EFI boot menu) — особенность VBox EFI.</p>
+          </aside>
         </div>
 
         <a class="cross" href="#/linux" data-route="/linux">
